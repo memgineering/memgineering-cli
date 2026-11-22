@@ -4108,16 +4108,12 @@ function findBlock(lines2) {
   if (start === -1) return null;
   if (inlineValueOf(lines2[start] ?? "") !== null) return { start, end: start + 1 };
   let end = start + 1;
-  while (end < lines2.length) {
-    const line = lines2[end] ?? "";
-    if (line.trim() === "") {
-      end += 1;
-      continue;
-    }
+  for (let i = start + 1; i < lines2.length; i += 1) {
+    const line = lines2[i] ?? "";
+    if (line.trim() === "" || line.startsWith("#")) continue;
     if (!/^\s/.test(line)) break;
-    end += 1;
+    end = i + 1;
   }
-  while (end > start + 1 && (lines2[end - 1] ?? "").trim() === "") end -= 1;
   return { start, end };
 }
 function blockBodyOf(lines2, span) {
@@ -4392,8 +4388,28 @@ function readNamespace(noteContent) {
     return {};
   }
 }
+function hasUnreadableFrontmatter(mapped) {
+  return mapped.issues.some((issue) => issue.startsWith(UNREADABLE_FRONTMATTER));
+}
 function verifyPatch(patched, proposal, before) {
   const mapped = mapNoteToMemory({ path: proposal.target.path, content: patched, revision: null });
+  if (before !== void 0) {
+    const was = mapNoteToMemory({ path: proposal.target.path, content: before, revision: null });
+    if (!hasUnreadableFrontmatter(was)) {
+      if (hasUnreadableFrontmatter(mapped)) {
+        throw new PatchError(
+          "the patched note has frontmatter that no longer parses, so the note would lose what it declared",
+          "This is a defect in the patcher, not in your note \u2014 it would have dropped the note\u2019s id, binding and never-store words. Nothing was written."
+        );
+      }
+      if (mapped.memory.id !== was.memory.id) {
+        throw new PatchError(
+          `the patched note no longer reads with its own id (${was.memory.id})`,
+          "This is a defect in the patcher, not in your note \u2014 a note that loses its id is a different memory to everything that points at it. Nothing was written."
+        );
+      }
+    }
+  }
   if (isLifecycleAction(proposal.action)) {
     const want = STATUS_FOR_ACTION[proposal.action];
     if (mapped.memory.status !== want) {
@@ -4629,7 +4645,7 @@ function reversePatch(content, patch) {
   }
   return null;
 }
-var NAMESPACE2, FENCE_RE, LOOKS_FENCED_RE, PatchError, BLOCK_KEY_RE, ANY_INDENTED_KEY_RE;
+var NAMESPACE2, FENCE_RE, LOOKS_FENCED_RE, PatchError, BLOCK_KEY_RE, ANY_INDENTED_KEY_RE, UNREADABLE_FRONTMATTER;
 var init_patch = __esm({
   "../../packages/memory-engine/src/proposal/patch.ts"() {
     "use strict";
@@ -4650,6 +4666,7 @@ var init_patch = __esm({
     };
     BLOCK_KEY_RE = /^([^\s#][^:]*?)\s*:/;
     ANY_INDENTED_KEY_RE = /^(\s*)([^\s#][^:]*?)\s*:/;
+    UNREADABLE_FRONTMATTER = "frontmatter is not valid YAML";
   }
 });
 
@@ -25297,6 +25314,7 @@ init_src();
 import { readFile as readFile31, rm as rm9 } from "fs/promises";
 import { join as join33 } from "path";
 import { Command as Command43 } from "commander";
+init_walk();
 init_atomic();
 init_errors();
 init_cloud_brain();
@@ -25392,7 +25410,7 @@ ${matches.slice(0, 8).map((id) => `  ${id}`).join("\n")}${matches.length > 8 ? "
         );
       }
       const record = await withWriteLock(brain.root, async () => {
-        const absolute = join33(brain.root, target.target);
+        const absolute = await containedTarget(brain.root, target);
         const current = await readFile31(absolute, "utf8").catch(() => null);
         const actualHash = current === null ? null : hashContent(current);
         if (actualHash !== target.hash_after) {
@@ -25402,7 +25420,7 @@ ${matches.slice(0, 8).map((id) => `  ${id}`).join("\n")}${matches.length > 8 ? "
             await conflictHint(brain.root, target)
           );
         }
-        const reverted = await reverse(brain, target, current);
+        const reverted = await reverse(brain, target, absolute, current);
         return appendOp(brain.root, {
           verb: "undo",
           target: target.target,
@@ -25454,8 +25472,7 @@ function minutesSince(iso) {
   if (!Number.isFinite(at)) return null;
   return Math.max(0, Math.floor((Date.now() - at) / 6e4));
 }
-async function reverse(brain, op, current) {
-  const absolute = join33(brain.root, op.target);
+async function reverse(brain, op, absolute, current) {
   if (op.verb === "remember") {
     if (current === null) {
       throw memgError(
@@ -25506,6 +25523,19 @@ async function reverse(brain, op, current) {
     );
   }
   return reverted;
+}
+async function containedTarget(root, op) {
+  try {
+    return await resolveRealInside(root, op.target);
+  } catch (err) {
+    const code = err.code;
+    if (code === "ENOENT" || code === "ENOTDIR") return resolveInside(root, op.target);
+    throw memgError(
+      "ledger_divergence",
+      `${oneLine(op.op_id, WIDTH.handle)} names a path outside this brain, or one that is not a plain file path inside it`,
+      "The ledger names a path outside this brain (or one reached through a symlink), so that line was not acted on and nothing was created, changed or removed. This tool only records files inside the brain, so the line was added or edited by something else. `memgineering log --verbose` shows what the ledger says; check who can write this brain's folder, and do not undo by id until the line is explained."
+    );
+  }
 }
 async function conflictHint(vaultRoot, op) {
   const base2 = `Nothing was changed. Someone \u2014 you, an editor, or a sync \u2014 has written to that file since.

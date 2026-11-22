@@ -1,16 +1,17 @@
 {
   "name": "memgineering",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "private": false,
   "description": "One memory for the AI you connect. Recall, remember, and revise a brain your agents share — stored in your own folder.",
   "license": "Apache-2.0",
   "homepage": "https://memgineering.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/memgineering/memgineering.git"
+    "url": "git+https://github.com/memgineering/memgineering-cli.git",
+    "directory": "memgineering"
   },
   "bugs": {
-    "url": "https://github.com/memgineering/memgineering/issues"
+    "url": "https://github.com/memgineering/memgineering-cli/issues"
   },
   "type": "module",
   "bin": {

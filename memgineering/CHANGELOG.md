@@ -9,6 +9,44 @@ upgrade and by agents summarising a release, and both re-render it in whatever
 language the reader wants. The bilingual rule the monorepo applies to
 `@rayul/kordis` does not extend here.
 
+## [0.28.1] — 2026-11-22
+
+### Changed
+
+- **The package page now links to the public repository
+  [memgineering/memgineering-cli](https://github.com/memgineering/memgineering-cli)**,
+  which holds each published version exactly as npm serves it. Issues go there
+  too.
+
+### Fixed
+
+- **`memgineering undo` on a folder brain no longer acts on a path outside the
+  brain.** The ledger lives inside the brain folder, so anyone who can write
+  that folder — a synced or shared vault, a folder handed over by someone else —
+  could add one line naming a target such as `../../Library/LaunchAgents/x.plist`.
+  The next `undo` then created that file with the line's own content (an
+  `exclude` or `unexclude` line) or deleted a file whose hash the line supplied
+  (a `remember` line). Now a target that leaves the brain, or reaches outside
+  through a symlink, is refused with `ledger_divergence` before anything is
+  read, written or removed: nothing is created, changed or removed, and the
+  hint says the line was not acted on and points to `memgineering log`. An
+  ordinary `undo` inside the brain behaves as before, including the
+  `undo_conflict` answer when the note was deleted since.
+- **A comment written at the left edge inside a note's `memgineering:` block no
+  longer makes a change lose the note's id.** Before, a `conflict` change that
+  set `binding` or `never_store` — `memgineering revise --action conflict` with
+  `--rule` or `--never-store` — on a note whose block had such a comment between
+  two of its keys (a line starting with `#` in column 0) wrote the key it changed
+  twice. The note then failed to read, and was treated as having no id, no
+  `binding` and no `never_store` words, while the command reported success. Now
+  the comment stays inside the block: the keys around it are changed once, and the
+  comment keeps its text and its place but is indented with the rest of the block
+  (its column is not kept). `unbind` on such a note, which was refused, now goes
+  through. Every write is also checked against the note it started from, and one
+  that would leave the note unreadable or without the id it had is refused with
+  "Nothing was written." A note already damaged this way is restored by
+  `memgineering undo` on a folder brain, as long as it has not been edited since.
+
 ## [0.28.0] — 2026-11-01
 
 ### Added
