@@ -194,6 +194,24 @@ again. Two outcomes are worth recognising:
   file is not mistaken for a clean install. Put the markers back around the
   block, or delete the block, then run setup again. Never append a second copy
   by hand: two guides means both are in the user's context every session.
+- **A guide file refused over its markers** — setup replaces the guide only
+  where the file holds exactly one start line and one end line, start first.
+  A start with no end, an end with no start, an end before the start, or more
+  than one of either leaves that file untouched, because setup cannot tell
+  where the guide stops and the user's own text begins. Everything else in the
+  run is still applied, and the exit code is non-zero. The message (and, under
+  `--json`, `marker_refusals[]` with `code: guide_markers_malformed`, `shape`,
+  `file`, `hint`; the same fields in the `setup --web` result) names the file,
+  the shape and the line numbers where markers were found, and what to do. Follow
+  that hint, and tell the user which file it is. **Never add or move a marker by
+  guessing where the guide ends**: the next run replaces everything between the
+  markers, the user's own notes included. Delete the lone marker and the guide
+  text next to it only if you can see exactly where the guide ends; otherwise
+  move the user's own notes out of the file, delete the guide block and the
+  markers, run setup, and put the notes back outside them. If the marker text is
+  quoted in the user's own notes (a code example, say), change that mention so
+  it is no longer an exact copy: markers are matched as plain text, so a mention
+  anywhere in the file counts. Then run setup again.
 - **`Appended below an unmarked guide`** — the same shape, on a file setup has
   no record of writing, so it installed rather than refusing. Look at the file:
   if an older unmarked copy is now sitting above the new block, delete that copy.

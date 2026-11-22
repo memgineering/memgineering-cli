@@ -9,6 +9,39 @@ upgrade and by agents summarising a release, and both re-render it in whatever
 language the reader wants. The bilingual rule the monorepo applies to
 `@rayul/kordis` does not extend here.
 
+## [0.29.0] — 2026-11-23
+
+### Fixed
+
+- **`memgineering setup` no longer deletes your own notes from an instruction
+  file whose guide markers were damaged.** The guide sits between
+  `<!-- memgineering-start -->` and `<!-- memgineering-end -->` inside files
+  such as `CLAUDE.md`. If the end marker was lost with your own text below the
+  guide, the next run appended a second guide after your text, and the run after
+  that replaced everything from the first start to the new end, your text
+  included (measured: the notes were gone after the second run). Now the guide
+  is replaced only when the file has exactly one start line and one end line,
+  start first. Any other shape (a start with no end, an end with no start, an
+  end before the start, more than one of either) is refused for that file:
+  nothing is written, the report says which shape was found, and the hint names
+  the file and what to fix. Other files in the same run are still applied, and
+  `--dry-run` reports the same refusal. With `--json` the refusal is in
+  `marker_refusals` with `code: guide_markers_malformed`, `shape`, `file` and
+  `hint`; the hint gives the line numbers of the markers found, never tells you
+  where to put an end marker, and says that a marker quoted in your own notes
+  counts too (matching is by plain text), so change that mention. `memgineering
+  setup --web` now reports the same refusals when it finishes in the foreground
+  (it used to print "N tool(s) installed" and drop them), with exit 1. A file with no markers at all behaves as before. This also ends the
+  earlier self-repair for a lost end marker (the run after the damage appended a
+  block, the next collapsed it): that only held when nothing followed the guide.
+
+### Agent guidance
+
+- **The `memgineering-setup` skill now covers a guide refused over its
+  markers.** It says what the refusal means, the `--json` fields, and to fix the
+  markers by following the hint rather than guessing where a marker goes. Restart the agent session
+  after upgrading to pick up the new text.
+
 ## [0.28.1] — 2026-11-22
 
 ### Changed

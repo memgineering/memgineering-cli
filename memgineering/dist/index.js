@@ -8678,9 +8678,11 @@ async function applyAnswers(setupToken, claim, detected, guards = { candidates: 
     // and a later flag-less refresh keeps it only if it is recorded as one.
     hookAnswer: answers.hook ? "on" : "off"
   };
-  await applySetup(choice, false);
+  const results = await applySetup(choice, false);
+  const refusals = results.filter((r) => r.result === "refused");
   const parts = [];
   parts.push(`${choice.tools.length} tool(s) installed`);
+  if (refusals.length > 0) parts.push(`${refusals.length} file(s) refused`);
   if (answers.location === "local" && answers.local_path) {
     if (answers.local_mode === "link") {
       const target = await openLinkTarget(answers.local_path, { quiet: true });
@@ -8740,7 +8742,7 @@ async function applyAnswers(setupToken, claim, detected, guards = { candidates: 
     }
   }
   if (account?.email) parts.push(`signed in as ${account.email}`);
-  return { summary: parts.join(" \xB7 ") };
+  return { summary: parts.join(" \xB7 "), refusals };
 }
 async function whoIs(token) {
   const me = await apiRequest({ method: "GET", path: "/v1/me", token }).catch(() => null);
@@ -8916,15 +8918,36 @@ async function runSetupCloud(opts) {
 ${line}`));
     return;
   }
-  if (isJsonMode()) notice(JSON.stringify({ setup_web: "applied" }));
-  else {
-    printHuman(c.green("\nSetup finished."));
+  const { refusals } = outcome;
+  const hints = refusalHints(refusals);
+  const label = refusals.map((r) => `${r.what} (${r.tool})`).join(", ");
+  if (isJsonMode()) {
+    notice(
+      JSON.stringify({
+        setup_web: "applied",
+        ...refusals.length > 0 ? {
+          refused: refusals.map((r) => `${r.what} (${r.tool})`),
+          ...refusals.some((r) => r.reason !== void 0) ? { marker_refusals: markerRefusalsJson(refusals) } : {},
+          hint: hints.join("\n\n")
+        } : {}
+      })
+    );
+  } else {
+    printHuman(
+      refusals.length > 0 ? c.yellow("\nSetup finished, except for the file(s) listed below.") : c.green("\nSetup finished.")
+    );
     printHuman(
       c.gray(
         "  recall and remember work now.\n  The newly installed guidance is read from the next conversation on."
       )
     );
+    if (refusals.length > 0) {
+      printHuman(c.yellow(`
+  Could not touch ${refusals.length} file(s): ${label}`));
+      printHuman(c.gray(`  ${hints.join("\n\n").split("\n").join("\n  ")}`));
+    }
   }
+  if (refusals.length > 0) process.exitCode = 1;
 }
 function insideFolder(target, folder) {
   const real = (p) => {
@@ -9087,7 +9110,7 @@ function setupCommand() {
       (r) => Object.values(HOOK_WHAT).includes(r.what) && r.result !== "refused" && r.result !== "removed"
     );
     const hints = [
-      ...refusals.length > 0 ? [REFUSAL_HINT] : [],
+      ...refusalHints(refusals),
       ...duplicated.length > 0 ? [DUPLICATE_HINT] : [],
       ...notByName !== null ? [globalInstallHint(notByName, hooksLanded)] : [],
       /*
@@ -9139,6 +9162,8 @@ function setupCommand() {
         brains_linked: brains.length,
         ...refusals.length > 0 ? { refused: refusals.map((r) => `${r.what} (${r.tool})`) } : {},
         ...duplicated.length > 0 ? { duplicated: duplicated.map((r) => `${r.what} (${r.tool})`) } : {},
+        // Guides refused over their markers, as data: the shape found, the file, the fix.
+        ...refusals.some((r) => r.reason !== void 0) ? { marker_refusals: markerRefusalsJson(refusals) } : {},
         /*
          * One key, composed above in order, instead of three spreads racing
          * for it. Written as three conditionals the last one won — and the
@@ -9313,7 +9338,7 @@ Run:  memgineering link ${path.trim()}`));
           c.yellow(`
 \u2717 ${refusals.length} file(s) could not be written: ${label(refusals)}`)
         );
-        printHuman(c.gray(`  ${REFUSAL_HINT.split("\n").join("\n  ")}`));
+        printHuman(c.gray(`  ${refusalHints(refusals).join("\n\n").split("\n").join("\n  ")}`));
       }
       process.exitCode = 1;
     }
@@ -9372,6 +9397,7 @@ async function applySetup(choice, dryRun) {
         tool: tool.label,
         what: "guide",
         result: written.outcome,
+        ...written.shape !== void 0 && written.hint !== void 0 ? { reason: written.shape, file: hubPath, hint: written.hint } : {},
         ...wasEdited(hubPath, written.before) ? { edited: true } : {}
       });
       if (!dryRun && written.after !== null) mark(hubPath, written.after);
@@ -9456,6 +9482,54 @@ function registrationLine(tools, results) {
 function globalInstallHint(reason, hooks) {
   return `${hooks ? "The hooks and the guide call" : "The guide tells your agent to run"} \`memgineering\` by name, and ${reason} \u2014
 so nothing reaches it until a global install exists: \`npm i -g memgineering\`. Nothing needs re-running after that.`;
+}
+function linesOf(text, needle) {
+  const lines2 = [];
+  for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
+    lines2.push(text.slice(0, at).split("\n").length);
+  }
+  return lines2;
+}
+function markerFindings(text) {
+  const starts = linesOf(text, BRAND.hubMarkerStart);
+  const ends = linesOf(text, BRAND.hubMarkerEnd);
+  const shape = (() => {
+    if (starts.length === 0 && ends.length === 0) return "none";
+    if (starts.length > 1) return "multiple_starts";
+    if (ends.length > 1) return "multiple_ends";
+    if (starts.length === 0) return "missing_start";
+    if (ends.length === 0) return "missing_end";
+    return text.indexOf(BRAND.hubMarkerStart) < text.indexOf(BRAND.hubMarkerEnd) ? "ok" : "end_before_start";
+  })();
+  return { shape, starts, ends };
+}
+function markerRefusalHint(file, f, shape) {
+  const where = (n) => n.length === 1 ? `line ${n[0]}` : `lines ${n.join(", ")}`;
+  const found = (n) => n.length === 0 ? "is not in the file" : `is on ${where(n)}`;
+  const repair = {
+    missing_end: `If you can see where the guide ends, delete the start line (${where(f.starts)}) and the guide text after it up to that point, then run setup to install a fresh guide. Do not add an end line by guessing where the guide ends: the next run would replace everything up to it.`,
+    missing_start: `If you can see where the guide begins, delete the end line (${where(f.ends)}) and the guide text before it back to that point, then run setup to install a fresh guide. Do not add a start line by guessing where the guide begins: the next run would replace everything after it.`,
+    end_before_start: "If you can see exactly where the guide text is, delete that text together with its marker lines.",
+    multiple_starts: "If the extra markers belong to an extra copy of the guide that you can see exactly (an earlier run may have appended one), delete that copy together with its markers, so one start line and one end line remain.",
+    multiple_ends: "If the extra markers belong to an extra copy of the guide that you can see exactly (an earlier run may have appended one), delete that copy together with its markers, so one start line and one end line remain."
+  };
+  const all = [...f.starts, ...f.ends].sort((a, b) => a - b);
+  return `${file} was not changed. Found: the start line ${BRAND.hubMarkerStart} ${found(f.starts)}, the end line ${BRAND.hubMarkerEnd} ${found(f.ends)}; ${MARKER_SHAPE_WORDS[shape]}. Setup cannot tell where the memgineering guide ends and the user's own text begins, so it left the file alone.
+${repair[shape]}
+Otherwise, move the user's own notes out of the file, delete the guide block and every marker line (${where(all)}), run \`memgineering setup\`, then put the notes back outside the markers.
+If the marker text above appears in the user's own notes, for example in a code example, change that mention so it is no longer an exact copy of the marker: markers are matched as plain text, so a mention anywhere in the file counts.
+Then run \`memgineering setup\` again.`;
+}
+function refusalHints(refusals) {
+  return [
+    ...refusals.some((r) => r.reason === void 0) ? [REFUSAL_HINT] : [],
+    ...refusals.flatMap((r) => r.reason !== void 0 && r.hint !== void 0 ? [r.hint] : [])
+  ];
+}
+function markerRefusalsJson(refusals) {
+  return refusals.flatMap(
+    (r) => r.reason !== void 0 && r.file !== void 0 && r.hint !== void 0 ? [{ code: MARKER_REFUSAL_CODE, shape: r.reason, file: r.file, hint: r.hint }] : []
+  );
 }
 async function recordedChoices(detected) {
   const cfg = await loadConfig();
@@ -9616,9 +9690,11 @@ ${BRAND.hubMarkerEnd}`;
     }
     return { outcome: "injected", before: null, after: fingerprint(block) };
   }
-  const start = existing.indexOf(BRAND.hubMarkerStart);
-  const end = existing.indexOf(BRAND.hubMarkerEnd);
-  if (start !== -1 && end !== -1) {
+  const found = markerFindings(existing);
+  const shape = found.shape;
+  if (shape === "ok") {
+    const start = existing.indexOf(BRAND.hubMarkerStart);
+    const end = existing.indexOf(BRAND.hubMarkerEnd);
     const was = existing.slice(start, end + BRAND.hubMarkerEnd.length);
     if (was === block) return { outcome: "unchanged", before: was, after: fingerprint(block) };
     if (!dryRun) {
@@ -9629,7 +9705,16 @@ ${BRAND.hubMarkerEnd}`;
     }
     return { outcome: "updated", before: was, after: fingerprint(block) };
   }
-  if (start === -1 && end === -1 && looksLikeOurGuide(existing)) {
+  if (shape !== "none") {
+    return {
+      outcome: "refused",
+      before: null,
+      after: null,
+      shape,
+      hint: markerRefusalHint(filePath, found, shape)
+    };
+  }
+  if (looksLikeOurGuide(existing)) {
     if (weWroteThis) return { outcome: "refused", before: null, after: null };
     if (!dryRun) await writeThenRename(filePath, `${existing.trimEnd()}
 
@@ -9806,7 +9891,7 @@ async function exists2(path) {
     return false;
   }
 }
-var TOOLS, HOSTED_CONNECTOR_URL, SUPPORTED_LIST, REFUSAL_HINT, DUPLICATE_HINT, HOOK_TIMEOUT_S, DEFAULT_HOOK_TOOLS, HOOK_WHAT, HOOKS, SHIPPED_HOOK_COMMANDS;
+var TOOLS, HOSTED_CONNECTOR_URL, SUPPORTED_LIST, REFUSAL_HINT, DUPLICATE_HINT, MARKER_REFUSAL_CODE, MARKER_SHAPE_WORDS, HOOK_TIMEOUT_S, DEFAULT_HOOK_TOOLS, HOOK_WHAT, HOOKS, SHIPPED_HOOK_COMMANDS;
 var init_setup = __esm({
   "src/commands/setup.ts"() {
     "use strict";
@@ -9895,6 +9980,14 @@ var init_setup = __esm({
     REFUSAL_HINT = `Either a guide setup wrote is still there with its markers removed, or a settings file is not valid JSON. Everything else in this run was applied.
 For a guide: put ${BRAND.hubMarkerStart} and ${BRAND.hubMarkerEnd} back around that block, or delete the block, then run setup again.`;
     DUPLICATE_HINT = "That file already looked like it held a memgineering guide with no markers around it, so the new one was appended below rather than replacing it.\nIf an older copy is now sitting above it, delete that copy \u2014 two guides means both are in every session. If those lines are your own writing, nothing is wrong.";
+    MARKER_REFUSAL_CODE = "guide_markers_malformed";
+    MARKER_SHAPE_WORDS = {
+      missing_end: "the end line is missing",
+      missing_start: "the start line is missing",
+      end_before_start: "the end line comes before the start line",
+      multiple_starts: "there is more than one start line",
+      multiple_ends: "there is more than one end line"
+    };
     HOOK_TIMEOUT_S = Math.ceil(HOOK_DEADLINE_MS / 1e3) + 3;
     DEFAULT_HOOK_TOOLS = ["claude", "codex"];
     HOOK_WHAT = {

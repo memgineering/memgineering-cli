@@ -1,6 +1,6 @@
 {
   "name": "memgineering",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "private": false,
   "description": "One memory for the AI you connect. Recall, remember, and revise a brain your agents share — stored in your own folder.",
   "license": "Apache-2.0",
