@@ -47,8 +47,15 @@ See `memgineering-rules`.
 
 **A question asked as a sentence matches loosely.** Search is text, so a
 whole-sentence query can come back matching one ordinary word in it, and every
-card will still read `stated` — that word is about who wrote the fields, never
-about whether the card answers you. Recall says so under the results when the
+card will still read `stated` — that word is about where the card came from,
+never about whether the card answers you. `stated` is the person's own words
+— what they wrote or edited on the brain's screen, or what you said was theirs
+when you wrote it (`--by person`, `--dictated`, `import`, or `text_source` on
+a chat connector) — or fields written into the note. `inferred` is a card built
+from the heading and first paragraph of anything else: your own text, a save
+that did not say whose it was, an attachment's text, a link brought in with
+`add`, a note changed outside
+memgineering. Recall says so under the results when the
 query is a question or four words or more. Prefer fewer, more specific words.
 
 **What sort of memory it is.** `--json` carries two words for that, and they
@@ -65,6 +72,21 @@ memgineering open friday-review                    # the claims behind the card
 memgineering open friday-review --section why       # one section
 memgineering open friday-review --detail full       # the whole note
 ```
+
+**A card shows the note's opening, and sometimes a few more lines.** The summary is
+written once, from where the note begins. A note several things were saved into —
+the day's note, where every save lands — begins with whichever save came first, so
+a card can answer a question about the fourth save with the first. When the line that
+answers is not in the summary, the card adds it under _From the note:_ — the line that
+matches your question, or, at the start of a conversation with no question, the day's
+latest lines and how many earlier ones are not shown. Read those lines before you say
+nothing was saved; a card that shows none has nothing more to add than its summary.
+They are a few lines, never the note: `open` the card for the rest (a daily note's
+whole day needs `--detail chunks`). They are the note's lines as they are: a line
+that names something the person has since asked never to have recorded is still
+there — the never-store list stops new saves, it does not hide a note. A note the
+product wrote to explain the brain, and a starter file's own prompts, never carry
+lines: only what a person or an app saved can show.
 
 `open` takes a handle, a full id, a path inside the brain, or a note's exact
 title — so when you already know what you want, skip the recall.
@@ -93,8 +115,9 @@ uses the brain it used before.
 
 This flag is deliberately read-only. A write aimed at a brain the machine is
 not using is easy to mistake for an inspection; changing the pointer is the
-explicit job of `memgineering use --brain <name>`, and creating or uploading is
-the explicit job of `push --brain`. An unknown name is refused with the
+explicit job of `memgineering use --brain <name>`, making a brain that of
+`memgineering create <name> --areas --locale <ko|en>`, and uploading a folder
+that of `memgineering push --brain <name>`. An unknown name is refused with the
 account's list and creates nothing. Signed out is a different refusal, because
 there is no account to list yet.
 
@@ -295,6 +318,33 @@ nothing. Trust the footer over your
 assumption in the other cases as well — it says when this folder names no
 project (nothing was sent), and when the server does not rank by project yet
 (it was sent and ignored). A path never leaves the machine either way.
+
+On a brain in the new layout — hosted or in a folder — the page opens with a
+session section before the cards: the subjects never to store, the AI rules for this folder's
+project and the ones that hold everywhere, the notes about the person, and
+whether setup has finished. Follow those rules without being asked, and never
+save anything a never-store item names. The section is cut to a token budget,
+most important first; when it says something was left out, it is not the
+whole brain — `memgineering rules` lists every rule that binds here and
+`memgineering recall` finds the rest. Cards that did not fit are said to be
+cut, not missing: the brain still has them. When setup is not finished, offer
+to carry on bringing the person's notes in — the section names the sources
+still waiting — and do it only if they say so (memgineering-setup). Printing
+the offer is not making it: record their answer with `memgineering setup-state
+--answer yes|later|no`; until then it comes back at most once a day. When the
+section says it was already offered today, say nothing unless they bring it up.
+When it says setup is not recorded here, that is not unfinished — offer
+nothing on that alone.
+A brain still in the old layout — hosted or in a folder — ends the page with
+one line offering the move to the new layout: mention it, and carry on with
+the task whatever they answer; record the answer with `memgineering old-brains
+offer --answer yes|later|no`. Until then it comes back at most once a day; when
+the page says it was already offered (`move_offer_made`), say nothing unless
+they bring it up. A brain that was moved and kept read-only says so instead
+(`archive`): what you read there stopped changing, and saves sent to it go to
+the brain it moved into. Offer to point this computer at that brain, with the
+command the line gives, and record the answer the same way
+(memgineering-setup, "Brains from before").
 
 ## Deciding which one to trust
 

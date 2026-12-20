@@ -1,6 +1,6 @@
 ---
 name: memgineering-rules
-description: Use when the user settles something they expect to hold next time — a colour they will not use, a step never to skip, a way things get named here — or when you want to see what already binds you in this folder. A decision does not have to be announced as a rule to be one. Triggers include "from now on", "always", "never", "don't do that again", "let's go with X from here", "we always do it this way", "what rules do I have" — and, for moving one, "that should apply everywhere", "not just this project", "all my projects", "only in this repo from now on". Covers remember --rule, rules, rescope, and what the before-edit hook shows.
+description: Use when the user settles something they expect to hold next time — a colour they will not use, a step never to skip, a way things get named here — or when you want to see what already binds you in this folder. A decision does not have to be announced as a rule to be one. Triggers include "from now on", "always", "never", "don't do that again", "let's go with X from here", "we always do it this way", "what rules do I have" — and, for moving one, "that should apply everywhere", "not just this project", "all my projects", "only in this repo from now on". Covers remember --rule, a rule in the AI rules area of a brain in the new layout (import --text --area ai-rules), rules, rescope, and what the before-edit hook shows.
 type: skill
 allowed-tools: Bash(memgineering:*)
 ---
@@ -35,7 +35,9 @@ memgineering remember "no new work goes out on a Friday" --rule \
 ```
 
 `--rule` is what separates a decision from an observation. Everything else
-about the write is unchanged — same note, same ledger, same `undo`.
+about the write is unchanged — same note, same ledger, same `undo`. That is a
+brain in the old layout; the new layout has its own way, at the end of this
+section.
 
 **The user does not have to say the word "rule".** "from now on", "always",
 "never", "let's go with this", "we always do it this way" — that is a
@@ -56,6 +58,82 @@ kind or none. When an old memory turns out to have been a decision all along,
 that is a proposal — `propose reclassify` — not a rewrite; see
 `memgineering-writing`.
 
+### In a brain in the new layout
+
+A brain `setup` makes has ten fixed areas (`resurface --json` says
+`layout_version: 2`, and an ordinary `remember` answers `Saved to today's
+note`). There `remember` refuses `--rule` — and `--never-store`, `--kind`,
+`--scope` — with nothing written. Do NOT run it again without the flag: that
+saves the decision as a line of today's daily note, which binds nothing. A rule
+in this layout is a note in the AI rules area, in the person's words:
+
+```
+memgineering import --text "No new work goes out on a Friday" --area ai-rules \
+  --name "Friday releases.md" --by person \
+  --reason "they have said it twice and it keeps getting missed"
+```
+
+- `--by person` when they said it; `--by ai` only for a rule you worked out
+  from their material, and then tell them what you wrote.
+- `--reason` is why they decided it, in their words where you can. It is kept
+  in the record `memgineering log` shows, and refused if it looks like a
+  credential. Without it the record only says whose words these are.
+- `--name` is one plain file name: a `/`, `\` or `:` in it, or a name that
+  starts with a dot, is refused with nothing written. A subfolder goes in
+  `--folder "<folder>"`, not in the name.
+- Text for a note that already exists is added to its end, so related rules
+  can share one note; the same text twice is written once.
+- It binds at once: `memgineering rules` lists it, the before-edit hook shows
+  it before a session's first edit, and the session start lists it from the next
+  session ("AI rules everywhere"; in `resurface --json`, `session_context.rules`).
+  Every note in the AI rules area is a rule except the area's explanation note
+  and its never-store note, which sit there and are not.
+- A brain set to ask first answers `needs_person_confirmation`: ask them, and
+  with their yes run the same command again with `--confirmed`.
+- A rule that no longer holds: `memgineering retire "<its path>"` takes it off
+  the session start. The write that made it is in `memgineering log`, and
+  `memgineering undo <op>` takes it back.
+- Changing a rule's words: see "Rewording a rule" below. `revise --claim` does
+  not do it.
+- A subject never to store is not a rule here:
+  `memgineering import --never-store "<a>,<b>"` (`memgineering-writing`,
+  "Storage boundaries"). An `undo` is refused for a listed item only when it
+  would bring the item back into a note — taking back a change to a note that
+  already holds the word works; if it is refused, nothing was changed: leave
+  the note and tell the person, who can take the change back themselves or take
+  the item off the list.
+
+### Rewording a rule
+
+`memgineering revise <rule> --claim "…"` does NOT reword a rule. It rewrites
+the summary recall shows; the words every tool is given — in `rules`, before an
+edit and at session start — are the note's own text, which `revise` never
+touches. `revise` says so when it happens ("did NOT change"). In the new layout
+the words change by writing the new ones in a NEW note and retiring the old
+one:
+
+```
+memgineering import --text "<the new words>" --area ai-rules --name "<new name>.md" --by person --reason "<why>"
+memgineering retire "<path of the old note>" --reason "<why>"
+```
+
+- **Retiring takes EVERY rule in that note out of force.** A note may hold
+  several (text for an existing note is added to its end). Read it first —
+  `memgineering open "<path>" --detail full` — and put the rules that still
+  hold into the new note too, one `import --text` each under the same new name.
+- **The new name must differ.** Text added under a retired note's name goes
+  into the retired note: `import` still says "Added" and nothing binds.
+- `--by person` for words the person gave you, `--by ai` for wording you worked
+  out yourself — then tell them what you wrote.
+- A brain set to ask first answers `needs_person_confirmation` to either step:
+  ask the person, and with their yes run the same command again with
+  `--confirmed`.
+- Until the retire, the old and the new words both bind. Both steps are in
+  `memgineering log`; if the person declines the retire, `memgineering undo <op>`
+  takes the first step back (each step is taken back newest first). In an old-layout brain, which has no `import --text`, the
+  new words are `memgineering remember "<the new words>" --rule --reason "<why>"`,
+  then the same `retire`.
+
 ## Seeing what binds
 
 ```
@@ -64,15 +142,23 @@ memgineering rules
 
 The standing decisions for this brain, strongest first, and nothing else. A
 zero-result answer says how to add one rather than printing nothing.
+On a brain in the new layout the rules are the notes of the AI rules area —
+never the area's explanation note or its never-store note — and any note
+marked `binding: true`: that is what `memgineering rules` lists and the
+before-edit hook shows, the same notes the session start lists, and the empty
+answer names `memgineering import --text "<the decision>" --area ai-rules --name "<topic>.md" --by person --reason "<why>"`
+instead of `--rule`.
 
 A hosted brain answers this too, and `--rule` writes to one land marked. The
 marking lives in the note's own frontmatter either way, so a brain that was
 pushed from a folder keeps every rule it had.
 
 **A rule saved from a chat app waits for the user.** ChatGPT, Claude.ai and
-other connectors can write notes, but not rules: a rule asked for there is
-kept as an ordinary note, and binds only once the user promotes it at a
-terminal. Promoting binds the note's own text as the chat wrote it — `--claim`
+other connectors can write notes, but not rules. On an old-layout brain a rule
+asked for there is kept as an ordinary note, and binds only once the user
+promotes it at a terminal. On a new-layout brain nothing waits for a promotion:
+it lands in today's daily note, and is not a rule until it is a note in the AI
+rules area. On an old-layout brain, promoting binds the note's own text as the chat wrote it — `--claim`
 changes the summary, not the words that bind — so they read it first with
 `memgineering open <id> --detail full` (the card alone shows only the title and
 summary, which a chat app may have rewritten), then `memgineering revise <id> --rule --claim "<what
@@ -147,14 +233,16 @@ It never blocks an edit, never answers whether an edit is allowed, and never
 speaks twice in a session. Tools without hooks get nothing automatic here; on
 those, run `memgineering rules` yourself when you start work in a folder.
 
-## Eight, and why the number matters
+## Ten, and why the number matters
 
-The list handed to an agent is **capped at eight**. This is a budget, not a
+The list handed to an agent is **capped at ten** — five that hold everywhere and
+five for the project it is standing in, each giving its unused room to the other.
+This is a budget, not a
 technical limit: it arrives inside somebody's real task, and the failure this
 whole mechanism answers was an agent ignoring five cards at session start. A
 wall of thirty rules is the same failure with a bigger wall.
 
-So when a brain has more than eight, the output says how many were left out and
+So when a brain has more than ten, the output says how many were left out and
 points at `memgineering retire` rather than truncating in silence. The answer to
 a long list is fewer rules, not a longer one.
 
@@ -167,6 +255,9 @@ Two consequences worth knowing before you mark things:
 - **Three ways out, and they are not the same.** `memgineering revise <ref>
 --no-rule --reason "…"` says it was never a rule: it stops being shown before
   an edit, and stays a perfectly ordinary current memory that recall returns.
+  That is the old layout's: in the new layout a note in the AI rules area is a
+  rule because of where it is, so `--no-rule` changes nothing there — use
+  `retire`.
   `memgineering retire <ref>` says it no longer holds: it stops binding AND
   drops to the bottom of recall, labelled. `memgineering expire <ref> --until
 <date>` says it held until then: it KEEPS binding and recall keeps returning
@@ -181,6 +272,11 @@ Two consequences worth knowing before you mark things:
   changes either way, and `memgineering undo` reverses it.
   Ask before widening: a rule the user wrote about one repository, made global,
   arrives in every session they open.
+- **In a brain in the new layout, these verbs ask according to its permission
+  mode.** `revise --no-rule`, `retire`, `unretire`, `rescope` and `expire` change a
+  note's properties, which asks as an edit does; when it asks, nothing is written,
+  and `--confirmed` relays the person's yes. An area's explanation note is never
+  changed by an AI, in any mode. See `memgineering-writing`.
 - **`--no-rule` on its own asks for nothing else.** No claim, no summary — the
   conclusion, the summary and the title come back byte for byte, which is the
   whole reason it exists. It used to go through `revise`, which requires a

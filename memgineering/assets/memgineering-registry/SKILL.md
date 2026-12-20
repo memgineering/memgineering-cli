@@ -172,11 +172,17 @@ Four conditions have to hold.
 - **The note is active.** A retired note is one its own author stopped standing
   behind.
 - **Its kind is `decision`, `preference` or `procedure`.** An episode, a fact
-  or a goal is a record rather than a judgment. Nothing here can reclassify an
-  existing note — `revise` changes what a note says, not what sort it is — so
-  write the judgment as its own note with
+  or a goal is a record rather than a judgment. `revise` changes what a note
+  says, not what sort it is; the kind changes through a proposal the person
+  approves, in either layout — draft
+  `memgineering propose reclassify --memory <ref> --kind decision --reason "<why>" --excerpt "<the passage>"`,
+  show it to them, and it is applied only on their
+  `memgineering proposals approve <id>`, never on yours (`memgineering-writing`,
+  "Tidying up a brain"). On a brain in the old layout you may instead write the
+  judgment as its own note with
   `memgineering remember "<the decision in one sentence>" --kind decision --rule`
-  and publish that one.
+  and publish that one; in the new layout `remember` refuses both flags and
+  writes nothing.
 - **It states a claim.** `remember` never writes one; say
   `memgineering revise <ref> --claim "<the decision in one sentence>"` first,
   then publish.

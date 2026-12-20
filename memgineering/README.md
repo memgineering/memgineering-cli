@@ -16,11 +16,19 @@ whole thing, asking you only what it genuinely cannot decide.
 
 ```bash
 npm i -g memgineering
-memgineering setup --agent              # or --web to choose the settings on a screen
-memgineering link ~/Documents/Notes     # or: memgineering init ~/brain
+memgineering setup-state                # the setup steps, in order — the memgineering-setup skill walks them
 ```
 
+Notes you already keep are copied into the brain during setup; the folder they
+are in is left as it is.
+
 </details>
+
+**Installed it yourself in a terminal?** Then tell your AI: "install and set up
+memgineering". npm 11.16 and later hold install scripts back until you approve
+them (`npm warn allow-scripts … memgineering`), so the line that says this at
+install time may not appear. Nothing is broken and nothing needs approving:
+the first `memgineering` command you run in a terminal says it instead.
 
 ## What it does
 
@@ -81,17 +89,22 @@ away.
   rebuild and nothing else.
 - **Prose is never rewritten.** `revise` only touches the memory block in a
   note's frontmatter. Your paragraphs are yours.
-- **You decide what is read.** `link` shows the actual lines that would be
-  stored — not a description of them — before anything is indexed. Notes whose
-  content looks like a credential are refused automatically; anything else you
-  want left alone goes in `.memgdeny`.
+- **You decide what is read.** Setup lists what is on your computer by name,
+  count and size, and reads nothing until you agree; notes you bring in are
+  copied into the brain and the folder they came from is left as it is. Notes
+  whose content looks like a credential are refused automatically; anything
+  else you want left alone goes in `.memgdeny`.
 - **You decide what is never written.** Say "nothing about my health goes in
-  here" and the declaration is enforced, not advised:
+  here" and it is enforced, not advised: any later write carrying one of the
+  words is refused with the word quoted back — whether or not the agent read
+  anything first. In a brain in the new layout (the ten areas setup makes) the
+  words are a list in the never-store note of the AI rules area:
+  `import --never-store "health, hospital"` adds to it, and you take a word off
+  by deleting its line there. A rule there is a note in the AI rules area too,
+  not a `remember` flag. In a brain in the old layout,
   `remember "…" --never-store "health, hospital"` records the boundary in your
-  own words, and any later write carrying one of them is refused with the word
-  and your declaration quoted back — whether or not the agent read anything
-  first. Widen it one word at a time with `revise --never-store-add`; retire
-  the declaration to lift it.
+  own words; widen it one word at a time with `revise --never-store-add`, and
+  retire the declaration to lift it.
 - **`memgineering unlink --purge`** removes every trace this tool kept locally.
 
 ## Progressive reading
@@ -160,9 +173,10 @@ automatically when a Claude Code session starts.
 
 |                                     |                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------ |
-| `init <path>`                       | create a brain, laid out and ready                                       |
-| `onboard`                           | what to ask so it knows who it belongs to                                |
-| `link <path>`                       | read notes you already keep                                              |
+| `setup-state`                       | the setup steps, in order — where a new brain starts                     |
+| `init <path> --areas`               | a new brain on this computer, in ten areas                               |
+| `link <path>` · `init <path>`       | the old layout — only on a computer that already keeps a brain in it     |
+| `onboard`                           | what to ask so an old-layout brain knows who it belongs to               |
 | `use [brain]`                       | bind this folder — or, with `--brain`, point the machine at a hosted one |
 | `unlink` · `reindex` · `sync-rules` | brain housekeeping                                                       |
 | `log`                               | what changed, and what can still be undone                               |
@@ -235,8 +249,10 @@ finished by running the command again and a mistyped folder costs you nothing.
 What `pull` writes is your notes, at the paths they had, including the ones your
 rules exclude — excluded means "stop reading this", not "this is no longer
 yours" — with `.memgignore` alongside them so the scoping survives the trip.
-It is a folder of markdown, not yet a brain: `memgineering link` is what makes
-it one, and it shows you what it would read first.
+It is a folder of markdown, not yet a brain on this computer. On a computer
+that already keeps an old-layout brain, `memgineering link` makes it one and
+shows you what it would read first; anywhere else, setup (`memgineering
+setup-state`) copies its notes into the brain and leaves the folder as it is.
 
 ## Licence
 

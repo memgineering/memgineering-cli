@@ -13,28 +13,41 @@ memgineering reads them and keeps a derived index outside the folder. Deleting
 that index costs a rebuild and nothing else.
 
 This page is the map. Each verb below has one or two lines here and its detail
-in one of four skills; open the one you need rather than all of them.
+in the skill named beside it; open the one you need rather than all of them.
 
 ## Which verb answers which question
 
-| the question in front of you                                   | verb                                | detail                 |
-| -------------------------------------------------------------- | ----------------------------------- | ---------------------- |
-| "what did we decide about…", anything that sounds settled      | `recall "<their words>"`            | `memgineering-recall`  |
-| the answer is buried in a note rather than in its title        | `recall` — bodies are searched now  | `memgineering-recall`  |
-| you have a card and need what is behind it                     | `open <handle>`                     | `memgineering-recall`  |
-| two memories disagree, or one looks old                        | `evidence <handle>`                 | `memgineering-recall`  |
-| new folder, or "where were we" — nothing to search for yet     | `resurface`                         | `memgineering-recall`  |
-| you learned something durable                                  | `remember "<it>" --reason "<why>"`  | `memgineering-writing` |
-| you know what sort of memory it is                             | `remember "<it>" --kind decision`   | `memgineering-writing` |
-| a conclusion you recorded has changed                          | `revise <ref> --claim …`            | `memgineering-writing` |
-| that write was wrong                                           | `undo --reason "<why>"`             | `memgineering-writing` |
-| no longer current / stop reading this file                     | `retire` · `exclude`                | `memgineering-writing` |
-| the brain has filled up with near-duplicates                   | `consolidate`, then `propose`       | `memgineering-writing` |
-| a change is waiting for the user to say yes                    | `proposals` · `approve` · `rebase`  | `memgineering-writing` |
-| their `01_BASE/` files are still templates                     | `onboard`, then ask                 | `memgineering-writing` |
-| the user settled something that should hold next time          | `remember "<it>" --rule`            | `memgineering-rules`   |
-| what already binds me here?                                    | `rules`                             | `memgineering-rules`   |
-| nothing is connected yet, or it needs to reach another machine | `link` · `init` · `push` · `pull`   | `memgineering-setup`   |
+| the question in front of you                                       | verb                                                                   | detail                 |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------- |
+| "what did we decide about…", anything that sounds settled          | `recall "<their words>"`                                               | `memgineering-recall`  |
+| the answer is buried in a note rather than in its title            | `recall` — bodies are searched now                                     | `memgineering-recall`  |
+| you have a card and need what is behind it                         | `open <handle>`                                                        | `memgineering-recall`  |
+| two memories disagree, or one looks old                            | `evidence <handle>`                                                    | `memgineering-recall`  |
+| new folder, or "where were we" — nothing to search for yet         | `resurface`                                                            | `memgineering-recall`  |
+| you learned something durable                                      | `remember "<it>" --reason "<why>"`                                     | `memgineering-writing` |
+| a link, a PDF, a photo or a recording the user wants kept          | `add <link-or-file>`                                                   | `memgineering-writing` |
+| you know what sort of memory it is (old layout only)               | `remember "<it>" --kind decision`                                      | `memgineering-writing` |
+| a conclusion you recorded has changed (not a rule's words)         | `revise <ref> --claim …`                                               | `memgineering-writing` |
+| that write was wrong                                               | `undo --reason "<why>"`                                                | `memgineering-writing` |
+| no longer current / stop reading this file                         | `retire` · `exclude`                                                   | `memgineering-writing` |
+| the brain has filled up with near-duplicates                       | `consolidate`, then `propose`                                          | `memgineering-writing` |
+| a change is waiting for the user to say yes                        | `proposals` · `approve` · `rebase`                                     | `memgineering-writing` |
+| an old-layout brain's `01_BASE/` files are still templates         | `onboard`, then ask                                                    | `memgineering-writing` |
+| the user settled something that should hold next time (old layout) | `remember "<it>" --rule`                                               | `memgineering-rules`   |
+| the same, in a brain in the new layout (ten areas)                 | `import --text "<it>" --area ai-rules --name "<topic>.md" --by person` | `memgineering-rules`   |
+| a rule's words have to change                                      | `import --text …`, then `retire <old>`                                 | `memgineering-rules`   |
+| a subject the person never wants stored (new layout)               | `import --never-store "<a>,<b>"`                                       | `memgineering-writing` |
+| what already binds me here?                                        | `rules`                                                                | `memgineering-rules`   |
+| set it up, carry on a setup, or set up another computer            | `setup-state`                                                          | `memgineering-setup`   |
+| bring their existing notes or rule files into the brain            | `import`                                                               | `memgineering-setup`   |
+| what to do with the old notes, memory files, hooks they had        | `cleanup list` · `delete` · `off`                                      | `memgineering-cleanup` |
+| "don't record this" — the person does not want this kept           | `stop-recording`                                                       | `memgineering-writing` |
+| a brain has to move between this machine and the account           | `pull` · `push` (old layout only)                                      | `memgineering-setup`   |
+| keep a copy of the whole brain (a backup, or to leave)             | `export`                                                               | `memgineering-setup`   |
+| an old brain's notes are in the new one: keep it or delete it      | `old-brains keep` · `delete`                                           | `memgineering-setup`   |
+| a write was refused with `needs_person_confirmation`               | ask; same command, `--confirmed`                                       | `memgineering-writing` |
+| tidy the brain from kept conversations (nothing curates it)        | `tidy material`                                                        | `memgineering-tidy`    |
+| what an AI may do unasked, unrecorded folders, email, consent      | `settings`                                                             | `memgineering-setup`   |
 
 Everything below is what holds no matter which of those you are doing.
 
@@ -54,7 +67,15 @@ part of the record that still means anything to whoever reads it six months
 from now. It is refused if it looks like it carries a credential.
 
 If the user settled something rather than told you something — "from now on",
-"never", "we always do it this way" — that takes `--rule`. See `memgineering-rules`.
+"never", "we always do it this way" — that takes `--rule` in the old layout. See
+`memgineering-rules`.
+
+**In a brain in the new layout** (what `setup` makes; `resurface --json` says
+`layout_version: 2`) a save answers `Saved to today's note` — done, with its
+change ids in `--json` for `undo` — and `remember` refuses `--rule`,
+`--never-store`, `--kind` and `--scope`, writing nothing. Never re-run it
+without the flag to get it through: a rule then becomes a line of today's note
+that binds nothing. The rows above marked new layout are the way there.
 
 ## What to raise rather than just doing
 
@@ -80,6 +101,10 @@ Everything else: write it and mention it in a sentence.
 - **Store full ids, not short handles**, anywhere durable — your own memory, a
   document, a ticket. `open` prints the full `id:` for exactly this.
 - **`--json`** when you need to parse rather than read.
+- **Run a command an answer prints exactly as printed**, quotes and all: its
+  values are already quoted for bash and zsh, so retyping or re-quoting one can
+  change what it names, and an answer that prints no command says why and what
+  to do instead.
 - **Several brains** (one of their own, a shared one, one per project) resolve by where you are.
   If a command says the choice is ambiguous, pass `--vault <path>` — or bind
   the directory once with `memgineering use <brain>`.

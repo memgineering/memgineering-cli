@@ -1,11 +1,593 @@
 ---
 name: memgineering-setup
-description: Use when installing or configuring memgineering, when moving a brain between a machine and an account, when renaming or deleting a hosted brain, when the user wants their whole account deleted, or whenever the user asks WHICH of their AI tools can see this memory. Triggers include "set up memgineering", "connect my notes", "rename my brain", "delete that brain", "delete my account", "close my account", "does my other AI see this too", "which of my tools can read this", "will it work in the app on my phone", "can I use this in ChatGPT", "does it work in Claude.ai", "no brain is linked".
+description: Use when the user asks to install or set up memgineering, to carry on a setup that stopped, or installs it on another computer; when they want to change their brain's settings (what an AI may do without asking, folders not to record, the daily summary email, consent to outside AI processing); and for the account side: moving a brain between a machine and an account, saving the whole brain as one file (a backup, or to leave), renaming or deleting a hosted brain, deleting their whole account, or WHICH of their AI tools can see this memory. Triggers include "install and set up memgineering", "set up my memory", "set up my brain", "carry on importing", "continue the setup", "bring in the rest", "set it up on this laptop too", "ask me before you change my notes", "don't record conversations in this folder", "stop the summary email", "withdraw my consent", "back up my brain", "download my whole brain", "export my notes", "rename my brain", "delete that brain", "delete my account", "close my account", "does my other AI see this too", "will it work in the app on my phone", "can I use this in ChatGPT", "does it work in Claude.ai", "no brain is linked", "move my old brain", "keep the old brain", "delete my old brain". Not for tidying what other tools left behind afterwards (memgineering-cleanup).
 type: skill
 allowed-tools: Bash(memgineering:*)
 ---
 
 # Setting memgineering up
+
+## Setup is a conversation, and you lead it
+
+The person says one line — "install and set up memgineering", in any language —
+and you do the rest, in this conversation: install it, then set it up straight
+away. Ask in their language, one thing at a time, and run every command
+yourself. Never hand them a command to type: the person may never have opened a
+terminal.
+
+If it is not installed yet: `npm i -g memgineering`. Then, before anything else:
+
+```
+memgineering setup-state          # where setup is, which way through, the next step
+```
+
+It works before there is any brain, and whether or not this skill was loaded
+when the conversation began — `guide` in its `--json` is the path of this file
+as the CLI ships it, to read when your tool did not load the skill.
+
+Its `plan` is what to do:
+
+- `plan.next` — the step to do now; `plan.steps` — every step still to do here.
+- `plan.path` — which way through:
+  - `first`: the whole order below.
+  - `resume`: setup stopped part-way; carry on from `plan.next`. What was done
+    stays done.
+  - `second_computer`: this brain was set up from another computer. The
+    interview, the inference and the permission choice are done once per brain
+    and are skipped (`plan.skipped`); this computer only looks at, asks about,
+    brings in and tidies its OWN material.
+  - `finished`: nothing to do for the brain here. The guidance in this computer's
+    AI tools can still wait (`guidance` in the answer): see "After an upgrade".
+
+**Record each step the moment it is done**, so a conversation cut off halfway
+costs a pause, not the work:
+
+```
+memgineering setup-state --done survey
+```
+
+The record is kept in the brain itself — every AI on every computer sees how
+far setup got — and on this computer, which is how a second computer is told
+apart from the first. Only you, the AI leading the setup, record progress; a
+subagent you hand work to does not.
+
+When `setup-state --done` or `import --text` answers with `damaged_record`, this
+computer's own record of setup could not be read. The file was kept aside, never
+deleted (`kept_as` is where), and the step went into a fresh record, so setup
+carries on as normal; a step that was only in the old file may be offered again,
+and an earlier `import --text` run repeated would write its text again. Tell the
+person once, in plain words, and that the kept file can be deleted when they no
+longer need it. With `kept_as: null` the file could not be kept and nothing was
+added to it. After `setup-state --done`, move the file away, keeping it, and run
+the command again. After `import --text` the text is already in the note: do not
+import it again; moving the file away is enough.
+
+## The steps
+
+| #   | Step                                              | Step id       |
+| --- | ------------------------------------------------- | ------------- |
+| 0   | Sign in — or keep the brain on this computer only | `sign_in`     |
+| 1   | Look at what is already on this computer          | `survey`      |
+| 2   | Ask once, and the two account consents            | `consent`     |
+| 3   | Work out what you can from what they agreed to    | `inference`   |
+| 4   | A short interview, then "more detail?"            | `interview`   |
+| 5   | Bring their material in                           | `import`      |
+| 6   | How much the AIs may do without asking            | `permissions` |
+| 7   | Tidy up what was there                            | `cleanup`     |
+
+When the last one is done: `memgineering setup-state --done cleanup --finished`.
+
+`plan.path: finished` only says no step is left; the brain's setup is finished once it is
+recorded that way. While every step is recorded and `--finished` was never passed,
+`setup-state` says so and names `finish_command`: run that, alone, and nothing else is needed
+(a second computer is never told to). The session start says the same in its own words
+("not recorded as finished") and never counts zero notes as something still to bring in.
+
+### 0. Sign in, or keep it on this computer
+
+Recommend the account, in one sentence: the brain then follows them to every
+computer and to chat apps on their phone. A brain kept on this computer only
+stays here; that is a fine choice, and theirs.
+
+**With an account** (the default):
+
+```
+memgineering setup --web
+```
+
+It prints a short code, opens the sign-in page in their browser and RETURNS in
+seconds — it does NOT wait for them. Tell them the page is open and show them
+the code (the page asks them to compare it). Once they sign in, this machine
+installs the guidance and the hooks into their AI tools on its own. With no
+browser here, add `--print-url` and give them the link — only them, nowhere
+else: whoever holds the link can drive that page. A machine already signed in
+to a different account is never switched; the terminal says so.
+
+The page asks for the sign-in and nothing else, so the same answer lists what
+signing in switches on here that nobody is asked about (`unasked` under
+`--json`): auto-update, and the hooks — note summaries at the start of a
+session, their rules before an edit, and the end-of-conversation hook, which
+keeps each ended session's conversation for the brain (their messages and the
+final answers, secrets masked: on this computer for 30 days, or sent to their
+account brain once the account agreed to outside AI processing). Tell them in a
+sentence or two — you are the only one who is told. When they want it
+otherwise, run the command it prints, before or after they sign in:
+
+```
+memgineering setup --agent --no-login --auto-update <on|off> --hook <on|off>
+```
+
+`memgineering whoami` tells you when they are signed in. Then the brain to set
+up — one in the new layout, ten fixed areas:
+
+```
+memgineering brains                                   # what the account holds
+memgineering create <name> --areas --locale <ko|en>   # a new one, pointed at
+memgineering use --brain <name>                       # or point at one they have
+```
+
+Agree the name with them; `--locale` is the language the area names are in. A
+brain the account already holds in the OLD layout is not set up in place: make
+the new one, and the old one is brought in at step 5 ("Brains from before").
+
+**Without an account** — they said "only on this computer":
+
+```
+memgineering setup --agent --no-login
+memgineering init <empty-folder> --areas --locale <ko|en>
+```
+
+The first installs the guidance and hooks into their tools with no account; the
+second makes the brain in an empty folder (ask where — a folder in their home is
+a good default) and links it. Notes they already keep in other folders are
+brought in at step 5; those folders are never turned into the brain itself.
+So never `memgineering link` a notes folder in setup: it makes the folder
+itself a brain in the old layout, and on a computer with no old-layout brain
+it refuses and points back here — as `init` without `--areas` does, since it
+makes an old-layout brain too. Everything below works the same, minus the
+account consents.
+
+`setup --agent` answers the install questions with the defaults (every tool it
+finds, auto-update on, the session hook on) — see "Installing into their tools"
+for what those mean and how to change them.
+
+Then `memgineering setup-state --done sign_in`.
+
+### 1. Look at what is already on this computer
+
+On a Mac, say this FIRST, in their language: their Mac may ask whether the
+terminal may look in Documents, Desktop or iCloud Drive. "Allow" lets the list
+include notes kept there; "Don't Allow" just leaves that folder out. Nothing is
+read either way — only names, counts and sizes.
+
+```
+memgineering survey --json
+memgineering setup-state --old-brains --json     # brains from before, if any
+```
+
+`survey` lists three kinds of material: note folders and vaults, other AIs'
+memory and rule files, and other memory tools' hooks, plugins and connections.
+It opens no note and no memory: names, counts and sizes only. Then
+`memgineering setup-state --done survey`.
+
+### 2. Ask once — and the two account consents
+
+Show them the list in plain words — "your Obsidian vault in Documents, 412
+notes", "Claude's memory for the shop project" — with EVERY item selected, and
+the brains from before too. Let them unselect any. Then one question for the
+lot: may you read these, to set up their brain? Copies go into the brain; the
+originals are not touched, and nothing is deleted (step 7 asks about that,
+item by item).
+
+**On an account**, two more answers, each asked on its own:
+
+```
+memgineering settings --json
+```
+
+Its `consent` holds both answers so far and the current `terms_version`, with
+the terms and privacy policy links (`terms_url`, `privacy_url`; add `?lang=en`
+for English). Ask each one only while its `answered` is `false` — an answer
+already given, here or on another computer, is not asked again (they change it
+later with `memgineering settings`). Give them the links in their language,
+then ask:
+
+- **Outside AI processing** — asked separately, never bundled. Yes: when a
+  conversation ends, a shortened copy (their messages and the AI's final
+  answers, passwords, keys and tokens masked) goes to the server, and an outside AI service (for
+  example Anthropic) files it into their brain while the server's curation
+  runs — the `effect` says whether it runs now; the raw conversation is deleted
+  after 30 days, filed or not. No: nothing leaves the computer; their own AI organises when
+  they ask it to. Either can be changed any time. Say plainly that the masking
+  is a filter, not a guarantee: it hides a password, key or token it can
+  recognise — after a label (with a colon, "is" or a Korean subject particle),
+  as a JSON key, in an `Authorization` header, a connection string, a table
+  cell beside or under its label, or a "login admin / …" pair. It leaves these
+  as typed: a value of three characters or fewer; a password that is one plain
+  word in a single case — all lowercase ("sunflower"), all capitals, or a
+  script without capitals such as Hangul (after `label:` only when it is seven
+  characters or fewer); a word whose only capital is its first letter when
+  nothing but a space joins it to the label ("password Sunflower") or it sits
+  in a table's header row; every word after the first of a passphrase with
+  spaces; a password mentioned any other way ("changed the password to …",
+  the value before its label, a table cell that is neither beside nor under
+  its label, the second `user:password` of a connection string that lists
+  several hosts, what follows a `<` after a login pair); a value that looks
+  like a placeholder (it starts with `your-`, `my-`, `example`,
+  `placeholder`, `redacted`, `todo`, `<`, `$` or `{{`, or is all `x`, `*` or
+  `.`) or is only brackets and dashes; an `Authorization` value under eight
+  characters or with no digit and no mix of upper and lower case. Tell them
+  to keep such a password out of a conversation they let memgineering keep.
+- **The daily email** — a summary with counts and a link, never a note's
+  contents. It usually came with the terms when they signed up, so it is
+  usually answered already.
+
+Record only what they said, and only once they said it:
+
+```
+memgineering settings consent outside-ai give --confirmed --surface setup --terms-version <terms_version>
+memgineering settings consent email withdraw --confirmed --surface setup
+```
+
+`give` for their yes, `withdraw` for their no. `--confirmed` says you asked and
+they answered; without it nothing is recorded. A yes also names the
+`terms_version` you showed them — one that is not current is refused, and you
+show them the current text and ask again. The server cannot see the
+conversation and trusts your relay (spec §4.4), so `--terms-version` is your
+statement that you showed them the `terms_url` and `privacy_url` links before
+they said yes: never pass it for a yes given without those links in front of
+them. A question they did not answer
+is left out — unanswered counts as no — and never answered for them. Tell them
+what their answer does (`effect`).
+
+Then record what they chose to bring in, by name and count:
+
+```
+memgineering setup-state --done consent --sources '[{"kind":"obsidian_vault","name":"Notes","note_count":412}]'
+```
+
+`--sources` is what is still to bring in from THIS computer; `remaining_notes`
+is counted from it. A brain kept on this computer has no account consents —
+nothing goes to an outside AI and no email is sent.
+
+### 3. Work out what you can
+
+Read what they agreed to — you, here; nothing is sent anywhere. From it, work
+out three things: who they are and what they care about ("Me"), the rules their
+AIs keep ("AI rules"), and their projects.
+
+In a tool's rule file (`~/.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) the
+text between `<!-- memgineering-start -->` and `<!-- memgineering-end -->`, and
+between `<!-- kordis-start -->` and `<!-- kordis-end -->`, is this product's own
+guidance, not their rules. Skip it.
+
+Write what you worked out as YOUR text, so it is never mistaken for theirs:
+
+```
+memgineering import --text "<what you worked out>" --area me --name "About me.md" --by ai
+```
+
+Then `memgineering setup-state --done inference`.
+
+### 4. A short interview, then "more detail?"
+
+Ask only what step 3 left empty, a few questions, one at a time: what to call
+them, which language to answer in, what they do, what they are working on, what
+an AI must be careful about, what must never be stored. Then ask: "Shall we fit
+it to you in more detail?" If they say yes, keep asking until nothing is missing;
+if no, stop there.
+
+Write their answers as THEIR words:
+
+```
+memgineering import --text "<what they said>" --area me --name "Preferences.md" --by person
+memgineering import --text "<a rule they gave>" --area ai-rules --name "<topic>.md" --by person
+memgineering import --never-store "<subject>,<subject>"
+```
+
+`--name` is one plain file name — no `/`, `\` or `:`, and no leading dot, or the
+command is refused with nothing written; a subfolder goes in `--folder`.
+Text for a note that is already there is added to its end. Running the same
+command again adds nothing (`done: already_there`), and neither does an item
+already listed. The person's words are still written when an AI's text already
+holds them, or says the same thing as the AI's own: only the person's own
+statement counts as theirs. A never-store item
+blocks every later save that touches it, whatever the permissions; use short
+nouns, in the words they would actually say (`bank account`, not
+`my bank account number`). Then `memgineering setup-state --done interview`.
+
+### 5. Bring their material in
+
+A COPY of each note, into the area it belongs in. You decide the area from the
+note; the originals stay exactly where they were.
+
+```
+memgineering import <files...> --area <area> --folder "<the source's name>"
+```
+
+Give each source — a vault, a note folder, a brain from before — its own
+`--folder` named after it ("Notes vault", "Old brain work"), so two sources'
+notes with the same name never meet.
+
+| Area               | For                                                                  |
+| ------------------ | -------------------------------------------------------------------- |
+| `me`               | who they are, preferences, what to be careful of, facts to get right |
+| `ai-rules`         | rules every AI keeps                                                 |
+| `slip-box`         | lasting ideas, one per note                                          |
+| `projects`         | work with an end date                                                |
+| `responsibilities` | ongoing parts of life and work, no end date                          |
+| `resources`        | material from outside: links, articles, courses, research            |
+| `archive`          | finished or paused                                                   |
+| `references`       | memos they wrote themselves, kept as written                         |
+
+Leave `attachments` and `templates` alone here.
+
+- **A rule file inside a project folder** (`scope: project` in the survey, with
+  its `project`) is that project's rule only:
+  `memgineering import <file> --area ai-rules --project <project folder>`.
+- memgineering's own guidance block is left out of every file automatically,
+  and a file that holds nothing else is skipped.
+- Running the same import again is safe: a note already there with the same
+  text is `already_there`, and that is how a cut-off import is finished. A
+  DIFFERENT note at the name is `name_taken`: nothing is written or replaced —
+  import that file again under its source's own `--folder` (the hint names one).
+- **A file its own folder says not to read is left out.** Before a file is
+  read, the rules of the folder it sits in are applied — an old brain's or a
+  vault's `.memgignore` (what `memgineering exclude` wrote), its `.memgdeny`,
+  and names that look private. Such a file is `skipped`, unread, and
+  `skipped_files` says which and why (`excluded`, `listed_in_memgdeny`,
+  `private_name`). That is the person's earlier "do not read this": leave it
+  out, tell them how many were left out and why, and never copy or rename a
+  file to get it past. Only they lift the rule.
+- **A file YOU wrote** — what you worked out about them, too long for
+  `--text` — takes `--by ai`, so it is stored as the AI's text and never as
+  something they said. Their own notes take no `--by`.
+- **Each import run can be taken back as one.** The answer's `batch` names the
+  run, how many notes it holds, and `batch.undo` — the whole command that
+  sends those notes to the trash. Run it exactly as printed, and only when
+  the person wants that import gone. One note alone goes with that file's
+  `op_id`: `memgineering undo <op_id>`. Tell them an import can be taken back.
+  `batch` is `null` when the run brought nothing in. With
+  `batch_unavailable` set, the account's server is older than this CLI: the
+  notes are in, and nothing here takes them back yet — say so, do not try.
+  `stopped: "batch_closed"` means another command closed or undid this run's
+  batch while it ran: the files marked `not_attempted` were not tried; import
+  them again only if the person still wants them in. With
+  `batch.undone: true` the batch was taken back: the notes it brought in are
+  in the trash, `batch.undo` is `null` (nothing is left to undo), and running
+  the same import again brings every file in as a new batch.
+- **Many notes** (more than about fifty) — when your tool can run subagents,
+  split the work: give each a batch of files with the area for each, tell it to
+  run only `memgineering import` and report the result, and NOT to record setup
+  progress. Imports that meet on the brain wait their turn.
+- After each batch, record what is left, and when everything is in, say so:
+
+```
+memgineering setup-state --sources '<what is still to bring in>'
+memgineering setup-state --sources '[]' --done import
+```
+
+### 6. How much the AIs may do without asking
+
+Two AIs act on the brain: the one in the conversation, and — on an account with
+outside AI processing — the one that organises in the background. Each has a
+mode. Explain in plain words, and say the default:
+
+- `all_auto` (the default, for both) — they write, add, tidy, move and file
+  without asking. Every change is recorded and can be undone.
+- `writes_auto` — new notes and additions without asking; changing, moving or
+  deleting asks first.
+- `all_ask` — everything asks first.
+- `custom` — action by action.
+
+```
+memgineering settings --json                                   # what is set now
+memgineering settings set conversation writes_auto             # a mode for one AI
+memgineering settings set background all_ask
+memgineering settings set conversation.delete ask              # one action; the rest keep theirs
+```
+
+Leave it as it is when they take the default; set each AI they chose
+differently.
+
+The same step sets the brain's time zone, which decides which day "today" is
+for the daily note. `this_computer_time_zone` in `memgineering settings --json`
+is this computer's: tell them which zone it is, and unless they name another,
+
+```
+memgineering settings set time-zone <IANA name, e.g. Asia/Seoul>
+```
+
+A refusal `needs_person_confirmation` means the brain asks the
+person before an AI changes its settings: say exactly what would change, ask,
+and with their yes run the same command with `--confirmed`. Then
+`memgineering setup-state --done permissions`.
+
+### 7. Tidy up what was there
+
+Follow the memgineering-cleanup skill: for each item from step 1, keep it,
+delete it (and then: with a backup, or right away), or — for a hook or a
+connection — turn it off. A rule file inside a project folder is never deleted:
+the team may share it. Then
+`memgineering setup-state --done cleanup --finished`.
+
+**Say what is true at the end, and no more.** Commands work now. The guidance
+just installed into their tools is read at the start of a conversation, so it
+arrives with the next one. Do not tell them they must restart — they need not.
+
+## Carrying on — "carry on importing"
+
+At the start of a session the hook says whether setup is finished. When it is
+not, it suggests carrying on. Printing that line is NOT offering it — tell the
+person, and record their answer:
+
+```
+memgineering setup-state --answer yes     # they want to carry on (then do it)
+memgineering setup-state --answer later   # not now: offered again tomorrow
+memgineering setup-state --answer no      # never offered again on this computer
+```
+
+Until an answer is recorded it comes back at most once a day on this computer,
+and again when the setup moved on. The line can also say "not finished" on a
+brain whose setup IS finished: that is this computer's own part (`Setup: not
+finished` with `survey` or the next step named) on a computer that has not
+done its own part, whether the interview was held elsewhere or in a chat app —
+offer it the same way, and it comes back once a day until the answer is
+recorded. The computer that held the interview reads "Setup: finished." When
+they say to carry on:
+
+```
+memgineering setup-state
+```
+
+and go from `plan.next`. `remaining_sources.here` is what waits on this
+computer; `remaining_sources.elsewhere` counts what waits on another computer,
+which is brought in from that one.
+
+## A second computer
+
+The same one line on the other computer: install, then `memgineering setup-state`.
+Sign in to the same account and point at the same brain (`memgineering use
+--brain <name>`). `plan.path` is then `second_computer`: no interview. Survey this
+computer, ask once about its own material, bring it in, tidy up — the same
+commands, the same records.
+
+`use --brain` does not end the second computer's setup, and its answer says so.
+While this computer's part is not done, or no guidance and hooks are recorded
+for its AI tools, the answer ends with what is left ("Next on this computer",
+and `setup` plus `hint` in `--json`): the same step `setup-state` gives, worded
+from the brain's real state — finished, not finished, or not started. Relay it
+and offer the person that step. The answer's last sentence says why, and the
+reason depends on the state. With no guidance or hooks recorded, the computer
+is not ready to use as it is: it was only pointed at the brain, so tomorrow's
+conversation starts knowing nothing. With guidance recorded and only a step
+missing, just do not call setup finished on this computer yet. When the answer
+could not read the state it only points at `setup-state`; run that. When both
+are done, or the brain is in the old layout and guidance is recorded, nothing
+is added.
+
+## In a chat app
+
+ChatGPT and the Claude apps cannot see the person's computer. There, setup is the
+interview and whatever they paste or upload; what is on their computer comes in
+when they set it up with an AI on that computer.
+
+The connector carries that setup itself: its `brain_setup` tool gives the
+steps, recorded under the same step ids as `setup-state`, so a setup begun in a
+chat carries on here as a second computer — the interview is already done. A
+chat records the two consents the same way you do (the person's own answer,
+after the links, surface `setup`), so `memgineering settings --json` may show
+them answered already; it cannot change the permission mode — that is
+`memgineering settings` here.
+
+## Brains from before
+
+Somebody who used memgineering before a brain had ten areas has brains in the
+old layout. Until they move, those work exactly as before. At the start of a
+session such a brain ends the page with a line offering the move: tell the
+person, in their language, and never block what they are doing. Printing the
+line is NOT offering it — only their answer, recorded, settles it:
+
+```
+memgineering old-brains offer --answer yes     # they want to move it
+memgineering old-brains offer --answer later   # not now: offered again tomorrow
+memgineering old-brains offer --answer no      # never offered again on this computer
+```
+
+Until an answer is recorded the line comes back at most once a day on this
+computer, and again when the move has moved on (a brain in the new layout now
+exists). When the page says it was already offered today, say nothing unless
+they bring it up. `--brain <name>` or `--vault <folder>` names the old brain
+when it is not the one this computer reads.
+
+The answer to a `yes` names the file that holds this section (`guide` in
+`--json`, the path in the printed line): the setup skill that ships with the
+running memgineering. Read the section there. The copy in your tool's own skills
+folder was written by an earlier `setup` and can be older and lack this
+section; if `guide` is null the answer says to reinstall, and the file is not
+somewhere else to look for. `memgineering setup-state --old-brains` names the
+same file whenever you need it again.
+
+When they agree, it is this skill from the top: make the ONE new brain (step 0)
+and point this machine at it. Then `memgineering setup-state --old-brains --json`
+lists the old brains: on the account (`old_brains.account`) and in folders
+here (`old_brains.folders`). Show the whole list with every one selected; bring
+the ones they keep selected into the new brain at step 5, as existing material,
+each under its own `--folder` named after that brain:
+
+- A folder brain: import its files from the folder. Skip its `memgineering/`
+  folder (its own ledger) and `.memgignore`. Notes it excluded or denied are
+  skipped by `import` on their own and reported (`skipped_files`).
+- An account brain: `memgineering pull --brain <old name> <empty folder>` brings
+  it down as files (it overwrites nothing), then import from there. Use a NEW
+  empty folder each time: that pull is noted on this computer
+  (`copy_recorded: true`), and the keep-or-delete step below compares the
+  brain with it. Its excluded notes come down with its `.memgignore`, so the
+  import leaves them out.
+- The old starting notes in `01_BASE/`: `USER.md`, `PREFERENCES.md`,
+  `CRITICAL_FACTS.md` and `TOOLING.md` go to `me`; from `BOUNDARIES.md`, what
+  must never be stored goes in with `memgineering import --never-store`, and
+  what an AI must ask about first goes to `ai-rules` as their words. A file that
+  is still the empty starting template is skipped.
+
+Record them as sources like any other (`"kind":"old_brain"`).
+
+**When it is done, ask about EACH old brain on its own: delete it, or keep it.**
+Nothing is changed until they answered for that brain, and `--confirmed` says
+they did:
+
+```
+memgineering old-brains keep --brain "<old name>" --confirmed
+memgineering old-brains keep --vault <old folder> --confirmed
+memgineering old-brains delete --brain "<old name>" --confirm "<old name>" --confirmed
+memgineering old-brains delete --vault <old folder> --confirmed --backup
+```
+
+- **Keep** makes it read-only, an archive of the brain this machine reads now
+  (so point at the new brain first). Its notes stay readable. Anything still
+  saved to it — from another computer, a chat app, an older memgineering —
+  lands in today's daily note in the new brain, and the old brain does not
+  change. Tell them so. A folder kept this way is read-only to memgineering
+  only: other apps can still edit its files. When the new brain has no time
+  zone, keep sets this computer's, so those saves land on the person's day —
+  the answer says so; tell them.
+- **Unkeep** puts a kept brain back the way it was, writable, if they change
+  their mind: `memgineering old-brains unkeep --brain "<old name>" --confirmed`
+  (or `--vault <old folder>`). Keeping and unkeeping are both recorded in the
+  old brain's own log.
+- **Saves made after the copy.** An old account brain goes on taking saves —
+  a chat app, another computer — after you pulled it. `old-brains delete` and
+  `keep` compare the brain with the pull noted on this computer first.
+  `delete` is refused, naming them, when the brain recorded changes since
+  (`changes_since_copy`): tell the person, then either pull it again into a
+  new empty folder and import what is new, or keep it instead. `keep` goes
+  ahead and names the changes that stay in the archive and are not in the new
+  brain (`changes_since_copy_list`) — tell them, and offer to bring those
+  across the same way. `copy_compared: false` means no pull was noted here,
+  so nothing was checked: say that before a delete, do not assume the copy is
+  whole.
+- **Delete** on the account is for good — the typed name is theirs to give.
+  Before you ask for it, tell them where the copy `pull` made during the move
+  is (the folder you pulled it into): that copy is their backup of the old
+  brain, the only one once it is deleted. Ask whether to keep that folder; it
+  is theirs, and nothing deletes it unless they say so.
+  A folder: ask how — with a backup (`--backup`: a checked `.tar.gz` first) or
+  right away (`--no-backup`); `--dry-run` shows what would go. The folder is
+  unlinked here afterwards.
+
+**An old brain on the account, and a new brain in a folder** (the person chose
+to keep the new brain on this computer only): the old one cannot be kept
+read-only — the server cannot send its saves into a folder on this computer,
+and `keep` refuses. Say so plainly and offer the two real choices: delete it,
+or leave it as it is, writable — knowing that anything saved to it (from
+another computer, a chat app) stays there and does not reach the folder
+brain.
+
+`memgineering old-brains list` shows every old brain, which were kept and where
+each points. A computer that still reads a kept brain is told at session start
+where it moved, with the command that switches it: offer that, and record the
+answer the same way as the move's — `memgineering old-brains offer --answer
+yes|later|no`. Unanswered, it comes back at most once a day.
 
 ## Which tools this actually reaches, today
 
@@ -48,120 +630,99 @@ those rows and answer plainly — not a hedge, not a promise:
 account syncs the brain between machines, and each chat app needs the connector
 added in that app, once.
 
-## 1. Register with the agents
+## Installing into their tools
 
-**Default: open the screen.** `memgineering setup --web` starts a setup session,
-prints a short pairing code, opens memgineering.com/setup in their browser, and
-RETURNS — in seconds, with the screen still up. It does not block until they
-finish, so run it and keep going in the same turn.
-
-```
-memgineering setup --web              # the screen; the normal answer
-memgineering setup --web --print-url  # no browser here — hand over the link
-```
-
-Three things to do after running it:
-
-1. Tell them, in their language, that their browser has a setup screen open.
-2. Show them the pairing code it printed. The screen's first question is
-   whether they started this, and it asks them to compare that code — the
-   defence against somebody being sent a setup link.
-3. Stop. Nothing installs until they finish on the screen, and this machine
-   picks it up on its own when they do. There is nothing to poll and nothing
-   to wait for.
-
-The link is the key to that screen, not the code: whoever holds the whole link
-can drive it. Give it only to them, never paste it anywhere else — with
-`--json`, `setup_url` is printed only when no browser opened.
-
-If they chose to upload existing notes on the screen, this machine does NOT
-upload them on its own: the next `memgineering` command shows which folder and
-which account would receive them, with the `push` that sends them. Check with
-them that the account is theirs before running it. And a machine already
-signed in to a different account is never switched by `setup --web` — the
-terminal says so; `logout` first if they really mean to switch.
-
-The screen asks everything `--agent` takes from flags — sign in, where the
-memory lives, which brain, which tools, auto-update, the session hook — with
-the recommended answer pre-selected. A person who is already signed in to
-memgineering.com does not sign in again: that session IS the identity, and one
-sign-in covers both halves (below).
-
-**Only when they ask you to decide for them**, answer from flags instead:
+Step 0 installs the guidance and the hooks — `setup --web` once they sign in,
+`setup --agent` at once. Only when they ask you to decide for them, or the
+defaults need changing, answer from flags:
 
 ```
 memgineering setup --agent \
   --tools claude,codex \        # default: everything detected
   --auto-update on \            # default: on, and recommended
-  --hook on \                   # session-start summary + rules before an edit
+  --hook on \                   # session-start summary, rules before an edit, end-of-conversation recording
   --error-telemetry on          # anonymized crash reports; unset = undecided (off)
 ```
 
 `--dry-run` reports what would change without changing it. `--human` draws the
-same questions as a checkbox list in your terminal, for a machine with no
-browser and a person sitting at it.
-
-**`--no-login` is how someone says "this machine only".** It is a flag on the
-`--agent` path, not a step on the screen: a brain that lives in a folder here
-cannot follow them to their phone or their next laptop, and that is discovered
-weeks later, by which time the notes are in the wrong place. On the screen the
-same choice is made in front of them, with the differences side by side.
-
-**One sign-in covers both halves (0.17.0+).** Signing in also links the user's
-registry account (same Google account, automatic), so the credentials hold a
-registry session next to the brain token. `memgineering whoami` reports both —
-the brain identity and a `registry:` line with the username. If the registry
-line says "not linked", the link simply did not happen at sign-in time (older
-server, registry briefly down); a fresh `logout` + `login` links it. Never
-treat a missing registry line as a failed brain sign-in — the brain token
-stands on its own. Consent to the terms is asked once, when an account is
-first created. Two other consents are asked on every chat-app connection
-instead. Connecting Claude or Gemini gives the company that runs it what the app
-reads from the brain — brain names, the questions asked, note titles,
-summaries, claims and sources, the rules in force, opened notes in full — and
-what it writes, automatically at the start of every conversation and without
-asking each time it records; that company is in the United States. So the
-connect screen names who receives it and how to reach them, what it is used for
-(that company's model training included, as the app's own settings allow) and
-how long it is kept, and asks for two ticks: one to the provision to that
-company, one to the transfer abroad. Without both the app is not connected, and
-nothing else changes; to connect, the user starts again from the app and ticks
-both. If the screen says the notice changed, the user reloads it (or starts
-again from the app) and approves again. A program on their own computer (a
-connector redirecting to 127.0.0.1 or localhost) asks for no tick — what it
-sends onward follows that program's own terms. An app whose recipient
-memgineering has no notice for is refused (`unknown_connector_recipient`):
-suggest Claude or Gemini.
-
-**`logout --all` is "disconnect everything".** It ends every brain token on
-the account (every machine, ChatGPT and Claude connections, the website), and
-anything approved before that moment — a sign-in nobody collected yet, a half-
-finished connection — can no longer finish. It also ends every registry
-sign-in of the same Google account. `--json` carries `registry_sessions`:
-`revoked` (with a count), `not_linked`, or `unreachable` with a `hint` — on
-that one, tell the user the brain side is done and relay the hint (it names
-`kordis logout`). Signing in again afterwards works as usual. With nothing
-signed in on this machine, it says how to do it instead: the website's button,
-or `login` first.
-
-**When the setup finishes, say what is true and no more.** Commands work
-immediately — `recall`, `remember`, the session hook. What waits is the
-guidance files setup just wrote: an agent reads those at the start of a
-conversation, so they arrive with the next one. Do not tell the user they must
-restart. (Measured: a fresh agent relayed "restart required" as fact, the user
-checked, and it was not one.)
+same questions as a checkbox list in a terminal, for a machine with no browser
+and a person sitting at it. `--wait` makes `setup --web` block until the page is
+answered, for a script that wants that.
 
 **Ask before setting policy for them.** Auto-update means the tool updates
 itself: once a day, when a newer version exists, a global install starts
 `memgineering update` in the background and the next run uses it (a project-local
-or npx copy is never touched — it only gets the notice; nor is anything installed
-from a session hook or under CI). One install runs at a time: `memgineering
+or npx copy is never touched — it only gets the notice; nor is any package installed
+from a session hook or under CI — memgineering's own unedited guide text is
+another matter, see "After an upgrade"). One install runs at a time: `memgineering
 update` run while a background install is going answers `update_in_progress`
 and installs nothing — wait a few minutes and run it again; it reports whether
 that install worked. `update_claim_stuck` means a crashed install's leftover
 could not be cleared; its hint names the folder to delete. `--hook on` means note
-summaries and their standing rules reach an agent unasked. Recommend both, but
-they are theirs to decide.
+summaries and their standing rules reach an agent unasked, and that each ended
+session's conversation is kept for the brain — their messages and the final
+answers, secrets masked: on this computer for 30 days, or sent to their account
+brain once the account agreed to outside AI processing. The hooks go on and off
+together. Recommend both, but they are theirs to decide.
+
+**After an upgrade the CLI does most of this itself, in the background.** At
+the first session start after an upgrade, a separate background process looks at
+the guide block and sub-skill files in the tools this computer was set up for and
+brings them up to date where the file is still what setup last wrote, what an
+earlier background refresh wrote, or what this release would write — and adds the
+sub-skills this release ships to a tool that already holds ours. The session start
+itself does none of that work. Only a computer whose session start runs
+memgineering's hook gets the refresh; with hooks off, or in a tool that has no
+session-start hook, the notice below is all there is. It never replaces a file that
+differs from that, never writes through a link, never opens anything that is not a
+plain file, never adds or removes a hook, never starts a sign-in, makes no request,
+touches nothing outside the markers, and writes nothing where auto-update is off.
+It says what it brought up to date once, on a later page. The new text applies from
+the next conversation.
+
+What it cannot do is said in one sentence at the top of the session page and in
+full by `memgineering setup-state` (`guidance`: `waiting[]`, `command`,
+`no_hooks_command`, `not_now_command`, `detail`). Until it is dealt with, the page
+does not call setup finished on this computer, and neither should you. When the
+page says only that what is out of date has not been checked yet, run
+`memgineering setup-state` to see what waits. It can be: a hook this release adds,
+a file that differs from what setup last wrote, a guide whose markers are broken,
+a file behind a link or that is not a plain file, a file with a second name or
+that its owner cannot write, auto-update off, a record it cannot trust, and text
+from an older release that nothing has refreshed (hooks off, a tool without a
+session-start hook, auto-update off): it is said for as long as it is true, with the
+command, and the command is always named. Where memgineering's session-start hook runs
+in a tool and auto-update is on, the next session start there brings the text up to date
+by itself and no command is needed; if the notice is still shown after a new session,
+that hook is not running there (a tool that asks to trust a changed hook runs none of
+them until it is trusted there), so run the command. Where auto-update is off, or the
+record of which release wrote the guidance cannot be read, a session start brings nothing
+up to date and the notice says so: run the command. Tell the
+person in a sentence or two, and say what the command does before you run it.
+
+- **Anything the command fixes** (files that differ, files it does not replace,
+  auto-update off, a record it cannot trust): when the person agrees, run
+  `memgineering setup --agent --no-login --tools <the tools the notice names>`. It
+  starts no sign-in, keeps the recorded answers, writes only into those tools (a
+  tool found on the machine and not named stays as it is), replaces the files that
+  differ and names them, and — with the hooks on — also adds the end-of-conversation
+  hook and any other memgineering hook that is missing there. Its receipt then says
+  "Added under the hooks already switched on … nobody was asked about it"; it says
+  so even after the person said yes. A tool may ask the person to approve its hooks
+  again.
+- **A hook this release adds** has three answers, and none is run before the person
+  has heard what the hook keeps (with hooks on, the end-of-conversation hook keeps
+  each ended conversation, as above):
+  - yes: the command above;
+  - no hooks: the same command with `--hook off` — every memgineering hook goes from
+    those tools, the one that shows their rules before an edit included (rules are
+    then shown only when you run `memgineering rules`); there is no command for the
+    new hook alone. It also rewrites the guide and sub-skill files in those tools and
+    replaces a file that differs, and the notice lists the files it will replace;
+  - put it off: `memgineering setup --hook-defer` — records that the question was
+    put off for this release and does nothing else (no sign-in, no tool file, no
+    hook, no answer). A later `setup` with the hooks on still adds the hook and says
+    so; the question comes again in the next release.
 
 **Error telemetry is theirs to decide too, and defaults to off.** With
 `--error-telemetry on`, the CLI sends an anonymous report when it ITSELF
@@ -179,14 +740,48 @@ the answer when someone already has the callbacks and has decided they do not
 want them. Only groups memgineering wrote are taken out; anything else in that
 settings file is left alone.
 
-**After setup the agent session has to restart** for the guidance to load. Say
-so, or they will wonder why nothing changed.
+**One sign-in covers both halves.** Signing in also links the user's registry
+account (same Google account, automatic), so the credentials hold a registry
+session next to the brain token. `memgineering whoami` reports both — the brain
+identity and a `registry:` line with the username. If the registry line says
+"not linked", the link simply did not happen at sign-in time (older server,
+registry briefly down); a fresh `logout` + `login` links it. Never treat a missing
+registry line as a failed brain sign-in — the brain token stands on its own.
+Consent to the terms is asked once, when an account is first created. Two
+other consents are asked on every chat-app connection instead. Connecting
+Claude or Gemini gives the company that runs it what the app reads from the
+brain — brain names, the questions asked, note titles, summaries, claims and
+sources, the rules in force, opened notes in full — and what it writes,
+automatically at the start of every conversation and without asking each time
+it records; that company is in the United States. So the connect screen names
+who receives it and how to reach them, what it is used for (that company's
+model training included, as the app's own settings allow) and how long it is
+kept, and asks for two ticks: one to the provision to that company, one to the
+transfer abroad. Without both the app is not connected, and nothing else
+changes; to connect, the user starts again from the app and ticks both. If the
+screen says the notice changed, the user reloads it (or starts again from the
+app) and approves again. A program on their own computer (a connector
+redirecting to 127.0.0.1 or localhost) asks for no tick — what it sends onward
+follows that program's own terms. An app whose recipient memgineering has no
+notice for is refused (`unknown_connector_recipient`): suggest Claude or
+Gemini.
+
+**`logout --all` is "disconnect everything".** It ends every brain token on
+the account (every machine, ChatGPT and Claude connections, the website), and
+anything approved before that moment — a sign-in nobody collected yet, a half-
+finished connection — can no longer finish. It also ends every registry
+sign-in of the same Google account. `--json` carries `registry_sessions`:
+`revoked` (with a count), `not_linked`, or `unreachable` with a `hint` — on
+that one, tell the user the brain side is done and relay the hint (it names
+`kordis logout`). Signing in again afterwards works as usual. With nothing
+signed in on this machine, it says how to do it instead: the website's button,
+or `login` first.
 
 ### When it reports something it could not do
 
 The guide lives between `<!-- memgineering-start -->` and
 `<!-- memgineering-end -->`, and those markers are the only way it can be found
-again. Two outcomes are worth recognising:
+again. Three outcomes are worth recognising:
 
 - **`N file(s) could not be written`** — a guide setup wrote is still in that
   file with its markers gone, or a settings file is not valid JSON. Everything
@@ -220,7 +815,8 @@ again. Two outcomes are worth recognising:
   setup last wrote, so someone's own words were just overwritten. setup owns
   those files and an upgrade has to replace them; what belongs to the user goes
   OUTSIDE the markers, where nothing touches it. Ordinary upgrades do not print
-  this.
+  this, and a file the CLI itself brought up to date after an upgrade is never
+  counted as edited.
 
 The hooks go to Claude Code and Codex, and only there. Codex asks the user to
 review new hooks once at the start of the next session and runs neither until
@@ -234,7 +830,8 @@ reads the silence as an install that did not take.
 **An update brings the hooks along.** The first `resurface` (session start)
 after an update — or the next command anybody types — replaces memgineering's
 own hook commands with the new version's, in both Claude Code and Codex, and
-says so once. It replaces only a command memgineering itself shipped: a hook
+says so once (the guide and sub-skill text follow the same rule: see "After an
+upgrade"; it adds no hook). It replaces only a command memgineering itself shipped: a hook
 someone edited (an absolute path, say), a removed hook, a symlinked or
 unreadable settings file are left exactly as they are, and the last two are
 named once. When a Codex hook changed this way, Codex asks for the review
@@ -254,74 +851,23 @@ On Grok and Antigravity, run `memgineering resurface` yourself when you start
 work in a folder, and `memgineering rules` before you change anything — that is
 the same job the hooks do elsewhere, done by hand.
 
-### The screen, in more detail
-
-```
-memgineering setup --web         # the default: a page in their own browser
-memgineering setup --web --print-url    # no browser here — hand over the link
-memgineering setup --human       # checkbox screen in your terminal, no browser
-```
-
-The page is on memgineering.com, not on this machine — the same site, the same
-sign-in, the same design. So a person who is already signed in there is
-recognised, and the sign-in they do on that screen is the ONLY one the whole
-install asks for. **Do not run `login` first**; it adds an approval to a flow
-that no longer needs one.
-
-**The command returns; the screen does not.** With nobody watching a terminal
-(you, a pipe, a CI job) the waiting half detaches and keeps going after your
-command exits, so a slow reader cannot time your call out. `--wait` forces the
-old behaviour of blocking until the screen is answered, for a script that
-genuinely wants it.
-
-It covers step 2 as well, with the same disclosure `link --dry-run` prints —
-including, for someone who already keeps notes on this machine, the option to
-carry that folder up to the account. Folder names are sent only after the
-screen asks for them, and never their contents.
-
-## 2. Connect a brain
-
-Signed in — the default — a brain belongs on the account, where every machine
-and every tool they use reads the same one. Three openings; run
-`memgineering brains` first to learn which one you are in:
-
-**The account already holds brains** — list, ask which, point:
-
-```
-memgineering brains                     # what it holds, with note counts
-memgineering use --brain work           # nothing is uploaded by switching
-```
-
-**The account holds nothing and there are no notes here** — make one:
-
-```
-memgineering create work --user "Rayul" --language Korean --about "one line"
-```
-
-Agree the NAME with the user first, and ask the three base questions in their
-language — what to call them, which language to answer in, one line about who
-they are. Every flag except the name is optional: leave out what they do not
-want to say. `create` makes the brain on the account, writes the six starter
-notes, records those answers as real content, points this machine at it, and
-its output says how many base files are still empty templates —
-`memgineering onboard` prints what to ask for the rest, and it now reaches a
-hosted brain too. Its `--json` may also report `missing`: base notes the brain
-does not hold at all, with a `missing_hint` naming the way to put them there —
-never a revise instruction that cannot succeed.
-
-A name the account already holds is refused with nothing written — `use
---brain <name>` points at it instead, or agree a different name. The one
-exception is a brain holding nothing but its own untouched scaffolding: that
-is an interrupted `create`, and running the same command again finishes it.
-
-### Renaming and deleting a hosted brain
+## Renaming and deleting a hosted brain
 
 **A wrongly-named brain is a rename, not a delete.** `memgineering rename
 <new name>` changes what the brain this machine reads is called, in place —
 notes, ledger and id untouched; `--brain <name-or-id>` renames another one.
 Other machines pick the new name up on their own next command; nothing on
 them breaks, because pointers hold the id. Never create a second brain to
-fix a name.
+fix a name. On an account brain in the new layout a rename is a recorded
+change like any other: it is in `memgineering log`, and `rename` prints the
+command that takes it back (`undo` in `--json`) — `memgineering undo <op_id>`
+when this machine reads the renamed brain, else the rename back by id,
+because `undo` acts on the brain this machine reads. Run that command exactly
+as printed: the old name in it is quoted for the shell, and retyping it by
+hand is how a name with a quote or a `$` in it goes wrong. When the old name
+begins with `--` no command is given (`undo_hint` says so): the person renames
+it back on the website. The undo is refused, saying why, when the brain was
+renamed again or another brain took the old name meanwhile.
 
 `memgineering delete-brain <name-or-id> --confirm "<exact name>"` is the
 destructive one: the brain, every note in it, its ledger and its
@@ -372,70 +918,13 @@ support@memgineering.com.
 - Somebody who cannot sign in, or whose account never used Google, writes to
   support@memgineering.com from the address on the account.
 
-**They already keep notes in a folder on this machine** — carry them up
-instead of starting empty:
+## Several brains
 
-```
-memgineering push --brain work          # folder → account; deletes nothing local
-memgineering reindex                    # makes the moved notes searchable by meaning
-```
-
-### Migrating notes that were never memgineering notes
-
-`push` carries files; it does not turn prose into memory. After a migration,
-offer — do not sweep — a pass over the notes they actually care about: ask
-WHICH matter, `memgineering open` each, then
-`memgineering revise <path> --action reinforce --claim "<one factual line the
-note itself contains>" --summary "<what recall should show>"`. Never write a
-claim the note does not contain: a guessed fact recalled later is
-indistinguishable from something they said. One `reindex` at the end covers
-the whole batch.
-
-### Machine-only (they chose `--no-login`)
-
-**They already keep notes somewhere:**
-
-```
-memgineering link ~/notes
-```
-
-Prints exactly what would be indexed and what would be refused — with samples of
-the real lines that would be stored — then asks. **Run it and stop.** Do not
-pass `--yes` for them: that screen is the one moment they decide what this tool
-may read.
-
-With no terminal attached it says so rather than assuming no. Then show them
-`memgineering link <path> --dry-run` — same disclosure, writes nothing — wait
-for a real yes, and only then run with `--yes`.
-
-**Tell them one thing before they answer:** the title and first paragraph of
-every listed note gets stored outside the folder, and with the session-start
-hook on, a few of those summaries reach every new session unasked. Anything they
-would not want in either place goes in `.memgdeny` at the top of the folder, one
-path per line, no wildcards:
-
-```
-30_personal/medical.md
-journal/                 (a trailing slash covers a whole folder)
-```
-
-A `.memgdeny` line matching no file is refused on purpose — a rule with a wrong
-path protects nothing.
-
-**They have no notes yet:**
-
-```
-memgineering init ~/brain
-```
-
-Creates the layout and links it. Tell them to fill in `01_BASE/USER.md` and
-leave the rest; the folders are there for when they are needed, not as homework.
-
-### Several brains
-
-Normal — one of their own, a shared folder, one per project. Which one answers is
-decided in this order: `--vault <path>` → a `.memgineering` pointer found by
-walking up → the brain the cwd is inside → the only one linked → their default.
+One person has one brain; work, private life and study are areas inside it.
+Brains from before are brought into it (above). Which one answers on this
+machine is decided in this order: `--vault <path>` → a `.memgineering` pointer
+found by walking up → the brain the cwd is inside → the only one linked → their
+default.
 
 ```
 memgineering use ~/brains/work          # bind this directory to one brain
@@ -444,24 +933,6 @@ memgineering use --default ~/brains/work
 
 Inside a repository `use` writes a relative path, so it can be committed and
 resolves for a teammate who links the same brain.
-
-### Which project a folder is
-
-```
-memgineering project                    # what this folder answers to, and how it was decided
-memgineering project acme/site          # bind a name of your own to this repository
-memgineering project --unset            # back to the derived name
-```
-
-Derived without asking: the git remote's `owner/repo`, else the checkout's
-folder name, else nothing — a folder outside any repository names no project
-until somebody sets one. The name follows the repository, so worktrees and
-subfolders of one checkout answer the same. It is what `remember` stamps as a
-note's scope and what the reads send as `asked_from`, so a hosted resurface
-can rank what was asked about here — as a name; the folder's path never
-leaves the machine. Renaming does not move history: what was recalled under
-the old name stays recorded there and the new name starts fresh, which the
-command says out loud whenever it changes anything.
 
 **An account can hold several hosted brains. `brains` lists them and
 `use --brain <name>` switches.**
@@ -479,33 +950,42 @@ the question you most often have. An absent `note_count` is `null` and not `0`:
 zero notes is an empty brain, and no count is a server too old to send one.
 
 It moves the one hosted brain this machine reads and touches no notes — `push`
-and `pull` are what move those. It does not create: an unknown name is refused
-with the account's list, because pointing at a brain that does not exist would
-have every recall answer from an empty one, and from the outside that looks like
-the notes are gone. Making a NEW brain is `create <name>` (empty, scaffolded)
-or `push --brain <name>` (filled from a folder) — both point this machine at
-the result on their own.
-
-It refuses a folder path, `--default` or `--here` in the same call. Those bind a
-folder; this is one setting for the whole machine.
+and `pull` are what move those. The answer ends with this computer's next setup
+step when there is one (see "A second computer"). It does not create: an
+unknown name is refused with the account's list, because pointing at a brain
+that does not exist would have every recall answer from an empty one, and from
+the outside that looks like the notes are gone. It refuses a folder path,
+`--default` or `--here` in the same call. Those bind a folder; this is one
+setting for the whole machine.
 
 **Do not give up on a write because the choice is ambiguous.** A refused
 `remember` means the thing they asked you to keep was not kept — ask which
 brain, or pass `--vault` for the write and settle the default afterwards.
 
-## Checking it worked
+### Which project a folder is
 
 ```
-memgineering recall "anything"     # should answer, even if with "nothing matched"
-memgineering log                   # what this brain has recorded
+memgineering project                    # what this folder answers to, and how it was decided
+memgineering project acme/site          # bind a name of your own to this repository
+memgineering project --unset            # back to the derived name
 ```
+
+Derived without asking: the git remote's `owner/repo`, else the checkout's
+folder name, else nothing — a folder outside any repository names no project
+until somebody sets one. The name follows the repository, so worktrees and
+subfolders of one checkout answer the same. It is what `remember` stamps as a
+note's scope, what `import --project` stamps on a project's rule file, and what
+the reads send as `asked_from` — as a name; the folder's path never leaves the
+machine. Renaming does not move history: what was recalled under the old name
+stays recorded there and the new name starts fresh, which the command says out
+loud whenever it changes anything.
 
 ## Asking where things stand, without changing them
 
-There is no `status` verb. Three read-only questions cover it, and none of them
-writes anything:
+None of these writes anything:
 
 ```
+memgineering setup-state               # how far setup got, for this brain and on this computer
 memgineering setup --agent --dry-run   # which tools are installed, what would change
 memgineering whoami                    # which account this machine is signed in as
 memgineering use                       # which brain answers recall and takes writes
@@ -519,6 +999,16 @@ reaches and which the before-edit hook reads.
 Pointed at one with no sign-in here (what `logout` leaves: token cleared,
 pointer kept), it names the **folder** first, because that is genuinely where
 the next write goes — nothing refuses, it falls through to the local brain.
+
+That kept pointer names a brain, not an account. When somebody then signs in
+as a DIFFERENT account, `setup` (and `setup --web`) asks that account what it
+holds: `brain.status` is `not-on-this-account` — never `pointed` — and `next`
+lists the account's own brains to choose from, or says to make one. The
+pointer is left as it is, so signing back in to the first account makes it
+work again; until a brain is chosen, recall and remember answer
+`brain_not_found`. `pointed` with `checked: false` means the server did not
+answer the question: say that it could not be checked, and run
+`memgineering brains` once it is reachable.
 
 The third state is a sign-in left waiting by `login --emit-only`: it names the
 folder AND the waiting sign-in, because until somebody approves it the next
@@ -534,10 +1024,9 @@ waiting state, and those go to different places. It reads state off the disk, so
 it answers with the server down and never finishes a sign-in just for being
 asked.
 
-`setup --agent --dry-run` is the one worth naming out loud, because the answer to
-"am I installed" lives behind a verb that otherwise installs. A tester who wanted
-the answer either avoided `setup` and had no answer, or ran it without
-`--dry-run`. It writes nothing at all — it reports.
+`setup --agent --dry-run` is worth naming out loud, because the answer to "am I
+installed" lives behind a verb that otherwise installs. It writes nothing at
+all — it reports.
 
 The hook itself is `memgineering guard`, deliberately absent from `--help`: it
 reads a PreToolUse payload on stdin and does nothing without one, so listing it
@@ -548,8 +1037,18 @@ config — not a command to invoke by hand.
 ## Moving a brain between this machine and their account
 
 ```
-memgineering push                    # this folder → their account
+memgineering push                    # this folder → their account (an old-layout folder)
 memgineering pull ~/my-brain         # their account → a folder here
+```
+
+`push` carries a folder in the OLD layout. A folder brain in the new layout —
+the ten areas — is refused, with nothing sent and no brain made. Bring its
+notes into the account brain one area at a time, and its never-store items on
+their own, as the refusal says:
+
+```
+memgineering import <files...> --area <area>
+memgineering import --never-store "<item>,<item>"
 ```
 
 Both are safe to run twice and careful in opposite directions: **`push` never
@@ -557,8 +1056,9 @@ deletes anything locally, `pull` never overwrites anything locally.** Whatever
 was already there is left alone and counted, so an interrupted transfer finishes
 by running the same command again. `--dry-run` on either lists what would move.
 
-Reach for `pull` when they want a backup, are moving machines, or ask where
-their memory actually lives. **Say what it brings**: notes the brain excludes
+Reach for `pull` when they are moving machines or ask where their memory
+actually lives. For a backup to keep, `export` (below) is one file, with the
+attachment originals too. **Say what it brings**: notes the brain excludes
 from recall come down too — excluded means "stop reading this", not "this is no
 longer yours" — along with `.memgignore`. Readable files in a folder is not
 something to let them discover later.
@@ -569,16 +1069,48 @@ of it. Run `pull --brain <name> <folder>` for each before telling them anything
 is backed up. A partial backup nobody knows is partial is worse than one that
 failed.
 
-What lands is markdown, not yet a brain here. Offer `memgineering link <folder>`
-as a next step rather than running it.
+## Saving the whole brain as one file
+
+```
+memgineering export                  # this brain → <name>-<date>.zip in this folder
+memgineering export ~/Backups        # into that folder; a name ending in .zip is the file
+```
+
+Reach for `export` when they want a backup, are leaving, or want their notes in
+another app. An account brain comes down as one zip: every note as the markdown
+file it is, at its path (inside the ten areas, in a new-layout brain), every
+attachment original beside its text note, and the empty folders. It changes
+nothing in the brain, and it never replaces a file that is already there. The
+same file is what the export button on the web screen gives.
+
+**Say what is in it and what is NOT.** Notes the brain excludes from recall are
+in it (`excluded_notes`) — they are theirs. NOT in it (`not_included`): the
+trash, the change history, the settings, the conversations kept for curation,
+the changes waiting for their approval, and drafted proposals. Tell them before
+they delete anything counting on the archive to hold it.
+
+**Read `complete`.** `false` means part of the brain could not be put in, and
+the JSON names it: `missing_attachments` are originals storage could not give
+back (their text notes are in the archive), `not_written` are notes left out —
+`unsafe_path` (a name that would unpack outside the folder, at a drive's root
+or on another machine) or `changed_during_export` (moved while the archive was
+made: export again). Name those files to them; do NOT call the archive a full
+backup.
+
+`export_incomplete` means the download stopped and nothing was saved. Run the
+same command again; if it stops twice, tell them the brain server could not
+finish the export. A folder brain is files already: `export` writes nothing
+there and says which folder to copy (`already_files`, `hint`).
+
+One export is one brain, like `pull`: if `other_brains` is not empty, export
+each (`export --brain <name>`) before telling them their memory is backed up.
 
 ### What a hosted brain does that a folder does not
 
-Every verb works on either kind now, consolidation included. Three things are
-only true of a hosted brain.
+Every verb works on either kind. Three things are only true of a hosted brain.
 
-**A chat app with no shell can reach it** — through the connector at the top of
-this file. A folder brain is reached only by tools that can run `memgineering`.
+**A chat app with no shell can reach it** — through the connector above. A
+folder brain is reached only by tools that can run `memgineering`.
 
 **Meaning is searched, if a model is configured for it.** That is what lets an
 English question reach a Korean note. It needs `BRAIN_EMBEDDING_URL` and
@@ -588,16 +1120,14 @@ with a reason — so if somebody expected meaning-based matching and did not get
 it, read that field before guessing. A brain in a folder always searches text
 and needs no model anywhere; that is a decision, not a gap.
 
-**Its indexes live on the server.** Nothing to install and nothing to rebuild
-by hand in the ordinary case — writes keep the index in step on their own.
+**Its indexes live on the server.** Writes keep the index in step on their own.
 `memgineering reindex` reaches either kind of brain: on a hosted one it backfills
 what is missing and clears stored rows for notes the brain has since been told
 not to read, reporting both; `--local` forces the folder brain. On a brain in a
 FOLDER it also names what it left out — notes a deny name, a `.memgignore` rule
 or a symlink kept from the index, any folder a rule excluded whole, and any other
 symlink, which is never followed — so "3 notes rebuilt" is never the whole
-answer when a fourth was dropped. A hosted reindex cannot say that: the rules are
-applied on the machine that pushed, so the server only ever saw what arrived.
+answer when a fourth was dropped.
 
 Under `--json` that is `not_indexed` with `denied_by_name`, `denied_explicitly`,
 `excluded_by_rule`, `skipped_symlinks`, `excluded_folders` and
@@ -606,13 +1136,68 @@ that names a folder stops the walk at the folder, and a symlink is never
 followed, so the notes in such a folder are never counted — `not_indexed: 0`
 beside a non-empty `excluded_folders` or `skipped_other_symlinks` means the count
 is a floor, not the answer. `push` reports the same set with its total under
-`not_sent`. A `recall` that brings back nothing the user wrote — no cards, or
-only templates — counts the same set by reason in both modes (beside notes it
-did search, only when a note is among them) and prints this command, never a
-path; what to tell the user then is in `memgineering-recall`.
-`--rebuild`
-exists for one situation only, where an embedding model changed the shape of its
-answers without changing its name and the index has to be laid down again.
+`not_sent`. `--rebuild` exists for one situation only, where an embedding model
+changed the shape of its answers without changing its name and the index has to
+be laid down again.
+
+## Checking it worked
+
+```
+memgineering recall "anything"     # should answer, even if with "nothing matched"
+memgineering log                   # what this brain has recorded
+```
+
+## Changing settings later
+
+`memgineering settings` shows what the person decided about their brain: what
+each AI may do without asking — the AI in the conversation (you) and the AI
+organising afterwards, eight actions each, `auto` or `ask`, grouped in the modes
+`all_auto`, `writes_auto`, `all_ask` and `custom` — the folders whose
+conversations are not recorded, the daily summary email, consent to outside AI
+processing, and this computer's session-start budget. Run by the person in a
+terminal, it is a screen they answer themselves. From your shell it opens
+NOTHING: it prints each setting and the command that changes it (`--json` for
+parsing).
+
+```
+memgineering settings set conversation all_ask            # a mode for one AI
+memgineering settings set background.delete ask           # one action; the others keep their values
+memgineering settings exclude-folder ~/work/private       # not recorded there any more
+memgineering settings include-folder ~/work/private
+memgineering settings set digest-email off                # account brains only
+memgineering settings set time-zone Europe/London         # which day "today" is
+memgineering settings consent outside-ai withdraw --confirmed
+memgineering settings set session-context-tokens 2000     # this computer only, 500 or more
+```
+
+- **An excluded folder is stored as typed and, when it is reached through a
+  link, by its real path as well** — two entries for one folder, so it matches
+  however a tool names the folder. `settings` says so when it lists a folder
+  twice, and `settings include-folder` with either spelling removes both. Do
+  NOT remove one of the two by hand to tidy the list. To take back a folder
+  change you just made, run the `undo` command its answer printed, exactly as
+  printed — it removes only what that change added (`added` in the answer).
+  Do NOT reach for `include-folder` instead: when the folder was already
+  listed under another spelling it would take that entry off too.
+- **Change a setting only when the person asked for it.** A brain set to ask
+  refuses a settings change with `needs_person_confirmation`: say exactly what
+  would change, ask, and repeat it with `--confirmed` once they said yes
+  (`memgineering-writing`). An AI never gives itself more room on its own.
+- **A consent is the person's own answer.** `settings consent` records nothing
+  without `--confirmed`; its refusal carries the terms and privacy links and
+  what the answer does. Show them, ask, and never answer for them.
+- **Withdrawing outside AI processing deletes** the conversations still waiting
+  on the server to be organised; from then on conversations stay on this
+  computer. Say so before they decide.
+- A folder brain has no server: it mails nothing and sends nothing to an outside
+  AI, so `digest-email` and `consent` do not apply to it.
+- **The daily summary email holds three numbers and a link, nothing else**:
+  how many changes an AI made, how many wait for the person's approval on the
+  website, and whether setup has more to do. It never carries a note's title
+  or text. It goes once a day, in the morning of the brain's time zone, about
+  the day before, and NOT on a day when no AI changed anything and nothing
+  waited. It needs both the person's email consent and `digest-email` on; a
+  brain still in the old layout gets none.
 
 ## Turning things off
 

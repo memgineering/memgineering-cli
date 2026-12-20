@@ -5,7 +5,7 @@ published on npm.
 
 | Folder                            | npm package                                                  | Version |
 | --------------------------------- | ------------------------------------------------------------ | ------- |
-| [`memgineering/`](./memgineering) | [`memgineering`](https://www.npmjs.com/package/memgineering) | 0.29.0  |
+| [`memgineering/`](./memgineering) | [`memgineering`](https://www.npmjs.com/package/memgineering) | 0.30.0  |
 
 memgineering gives the AI tools you use one shared memory: a folder of notes
 you own, read and written through one CLI. The package's own README is
@@ -27,16 +27,16 @@ minified. The TypeScript it is built from is not in this repository.
 To check the folder against the registry, from the root of this repository:
 
 ```bash
-npm pack memgineering@0.29.0
-mkdir check && tar -xzf memgineering-0.29.0.tgz -C check
+npm pack memgineering@0.30.0
+mkdir check && tar -xzf memgineering-0.30.0.tgz -C check
 diff -r check/package memgineering && echo identical
 ```
 
 The registry's checksums for that tarball:
 
-- shasum `486374808c3c8ba386f712bb9b1a22e4f294c688`
+- shasum `41a0d14d1603565c9ae3d33a94bb0b2dd3d3f310`
 - integrity
-  `sha512-C4mNYdM2G4Kwr0QU0n1sC9cvdoaau4QoF0i/imKE4rIMyDHqjR4zG0nlbKJK+NZP+Q6ik7ihMNA0KJUwbH0AOQ==`
+  `sha512-A0a3ypCFdtzH9jUD+rdFfUUvnKsoUMUGaKxO4j0HHJHRDR6Rp2/x3QBasKzWsYsY4ON4PPntzUTjPzdCQ3deyg==`
 
 Later releases are added as their own commits, so `git log -p memgineering/`
 shows what changed between published versions.

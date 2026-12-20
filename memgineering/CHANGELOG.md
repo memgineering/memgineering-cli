@@ -9,7 +9,1515 @@ upgrade and by agents summarising a release, and both re-render it in whatever
 language the reader wants. The bilingual rule the monorepo applies to
 `@rayul/kordis` does not extend here.
 
+## [0.30.0] — 2026-12-20
+
+### Added
+
+- **Setup is a conversation with your AI, and it can stop and carry on.**
+  Say "install and set up memgineering" to your AI; it installs, signs you in
+  (or keeps the brain on this computer only), looks at what is already on the
+  computer, asks once, works out what it can, asks a few questions, brings
+  your notes in, asks how much the AIs may do on their own, and offers to tidy
+  up what was there. New commands back it:
+  - `memgineering setup-state` says where setup is for the brain this computer
+    reads and the next step — first time, carrying on, a second computer (no
+    interview), or finished — and records each finished step (`--done`), what is
+    still to bring in (`--sources`, `--remaining-notes`) and the end
+    (`--finished`). An account brain keeps it on the server, a folder brain in
+    its `memgineering/setup-state.json`; this computer keeps which steps were
+    done here. `--old-brains` lists brains still in the old layout to bring in.
+    Setup is finished when that is recorded, not when no step is left: where
+    every step is recorded and the end is not, `setup-state` says so and names
+    `memgineering setup-state --finished` as what is next (`finish_command`
+    under `--json`), and the session start says the same instead of offering
+    to carry on. Where nothing is left to bring in, no text counts zero notes
+    or asks to carry on bringing them in.
+    A record file on this computer that cannot be read (cut short, empty, not
+    JSON, unreadable) is never written over: it is moved aside, beside the
+    record, to `<name>.damaged-<UTC timestamp>` (never deleted, never
+    overwritten), a fresh record holds the new step, and the command says so in
+    one line and under `--json` in a `damaged_record` field (`kept_as`,
+    `notice`). When the file cannot be moved it is left exactly as it was and
+    nothing is written to it: for `setup-state --done` the line says to move it
+    away and run the command again, which is safe; for `import --text` the text
+    is already in the note, and the line says not to import it again. A second
+    copy made in the same instant gets a number, and two commands that meet the
+    same damaged file at once never overwrite each other's copy. A record that
+    could not be kept does not mark an `import --text` as written on this
+    computer, so running the same command again writes its text again.
+  - Consent and the permission mode are recorded through `memgineering
+    settings`. `settings consent` takes `--surface setup` (where the person
+    answered; `settings` by default) and, to relay a yes, the
+    `--terms-version` the person was shown — missing or no longer current, it
+    is refused before anything is sent.
+  - `memgineering settings set time-zone <IANA name>` sets which day "today"
+    is for the brain (an account brain on the server, a folder brain in its
+    settings file); `settings --json` adds `time_zone` and
+    `this_computer_time_zone`, which setup offers.
+  - `memgineering import` copies notes into an area of the brain as your own
+    text, leaving the originals untouched and memgineering's own guidance block
+    out of any rule file; a project's rule file is imported as that project's
+    rule only (`--project`); running it again is safe. `--text` with `--by
+    person|ai` writes what you said or what the AI worked out, and
+    `--never-store` adds subjects never to store. A file is stored as your own
+    text unless `--by ai` says the AI wrote it (any other `--by` value is
+    refused). Files the source folder's rules hold back — a note an old brain
+    excluded (`memgineering exclude`), one listed in `.memgdeny`, one kept under
+    a private-looking name — are skipped and listed in `skipped_files` with the
+    reason, and are never copied past the rule; that covers a brain pulled from
+    the account, whose `.memgignore` comes down with it. A folder brain refuses
+    a note whose `--folder` or `--name` carries a never-store item, as it
+    refuses one in the text. `--name` takes one plain file name: a `/`, `\` or
+    `:`, a leading dot or a `..` is refused with nothing written, and a
+    subfolder goes in `--folder`. One run is one batch, on a folder brain and on
+    an account brain: the answer names it (`batch: {id, imported, closed,
+    undo}`), each imported file carries its `op_id`, and `batch.undo` is the
+    whole command — `memgineering undo --batch <id>`, with the `--local` /
+    `--vault` the import had — that sends every note of the run to the trash, or
+    none when one was changed since. Against an account server that predates
+    import batches the notes still go in, the answer says `batch_unavailable`,
+    and no command is printed that would fail there. If another command closes
+    or takes back the batch while the import runs, the run stops and says which
+    files were not tried (`stopped`, `not_attempted`); when that command took
+    the batch back the answer says so (`batch.undone`) and prints no undo for
+    it. When the server cannot take the whole run back in one request's time,
+    the undo is refused as `quota_exceeded` with nothing changed: the same
+    command again is safe, and the notes can also be taken back in smaller
+    groups with `undo <op_id>`. Which rules apply is decided by the nearest
+    folder above the file that is a brain, an Obsidian vault, or holds a
+    `.memgignore` or `.memgdeny`; they are applied before the file is read. A
+    `--text` import is recorded in the log with the reason "the person said
+    this" (`--by person`) or "worked out from the person's material" (`--by
+    ai`).
+  - `memgineering create <name> --areas` and `memgineering init <folder>
+    --areas` make a brain in the new layout (ten fixed areas), in `--locale`
+    `ko` or `en`.
+  - `memgineering survey` looks at what is already on this computer before
+    anybody is asked for anything: note folders and vaults, the memory and rule
+    files other AI tools keep, and the hooks, plugins and connections other
+    memory tools installed — by name, count and size only. It opens only the
+    tools' own configuration files, never a note, a memory or a rule file, and
+    takes names from them, never a command line, a value or an address; it
+    writes nothing and sends nothing. `--json` is the list setup shows the
+    person for their consent. `program` is the name of what a hook or a server
+    runs, never a command line or a value. In a vault that is also a folder a
+    tool recorded as a project, `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` are
+    listed once, as the project's rule files, and are not counted among the
+    vault's notes. A folder that is a brain is `memgineering_brain` (also one
+    with no write yet), and a folder that holds one carries `brain_inside` — the
+    brain's path — and its own notes are still material to bring in. A Grok hook
+    file whose name looks like a key and cannot be read is listed under its
+    folder, not under its name.
+  - `memgineering cleanup` deals with what those other tools left, once their
+    material is in the brain, one item at a time as the person decides: `cleanup
+    list` names each item with an id and what may be done with it (`--all` adds
+    hooks and connections that do not look like memory tools'), `cleanup delete
+    <id>` removes a note folder or memory file after a `.tar.gz` backup read
+    back and checked against the disk (`--backup`), or at once (`--no-backup`,
+    only when the person said so), `cleanup off <id>` turns a hook, plugin or
+    connection off and keeps its settings so that `cleanup on <id>` can put it
+    back, and `--dry-run` on each says what would happen and changes nothing. A
+    rule file inside a project folder is never deleted — a team may share it —
+    and a tool that is running may write its settings back and undo an `off`
+    until it restarts. `cleanup list` says `keep: run nothing` — keeping an item
+    needs no command, and `cleanup keep` answers so as a refusal with a hint,
+    recording and changing nothing — and prints, for each item, the command each
+    runnable choice is with its id filled in (`commands` on every item under
+    `--json`; `actions` still lists `keep`). For a folder it says both sides of
+    a delete (`delete_removes`, `delete_keeps`), and its `bytes` is the size of
+    what would go. A folder delete removes the notes that were counted (or a
+    tool's rule or memory files), an Obsidian vault's own `.obsidian` and
+    `.trash`, and the folders left empty; every other file stays, and the answer
+    names the first few (`kept`, `kept_count`, `how: keep_other_files`). A
+    folder is under `partly` only when something that was to go did not, with
+    `left` naming it. `cleanup list` marks a folder that is, or holds, your
+    brain as kept (`memgineering_brain`) and does not offer it for deletion;
+    `cleanup delete` refuses it, names the brain and says to move it out first.
+    Refused the same way: a folder with a git repository anywhere in it
+    (`holds_repository`) and the home folder, Documents, Desktop, Downloads or a
+    cloud drive's own folder (`everyday_folder`). A backup of `cleanup delete
+    --backup` or `old-brains delete --backup` is written as
+    `<name>.tar.gz.partial` and gets its `.tar.gz` name only after it was read
+    back and matched the disk; a later `--backup` run removes `.partial` files
+    more than an hour old. `cleanup off` and `on` with several ids check every
+    id before the first change, in a dry run too; if another process takes the
+    lock partway, `cleanup_incomplete` names what was switched and the command
+    for the rest. Under `--json` the hint says that keeping an item needs no
+    command and changes nothing. An unknown verb or option under `cleanup` is
+    answered with `cleanup`'s own verbs and flags.
+- **Setup's writes are safe to repeat.** `import` reports `already_there` only
+  when the note at that path holds the same text; a different note there is
+  `name_taken`, left untouched, with a hint to import under the source's own
+  `--folder`. Both name the path as the brain keeps it, in its own language.
+  `import --text` run again adds nothing, and `--never-store` adds no item
+  already listed. The person's words are still written when an AI's sentence
+  already holds them, or when they match the AI's own text.
+- **The session start offers to carry on setup, and the person's answer settles
+  how often.** When setup is not finished, the session start offers to carry on
+  and prints the command that records the answer (`memgineering setup-state
+  --answer yes|later|no`). Until an answer is recorded the offer comes back at
+  most once a day on this computer: `later` brings it back the next day, `no`
+  stops it on this computer, and `yes` stops it until the setup moves on. The
+  rest of the day the page shows the state without the offer, and `--json`
+  carries `offered_at` in place of `offer`. A computer none of the remaining
+  sources are on is offered its own next step instead, or nothing. When this
+  computer's setup record cannot be read, the offer is made at every session
+  start rather than lost, and the record is left as it was. The offers to move
+  an old brain and to point this computer at a kept brain's new home follow the
+  same rule.
+- **Session start on a brain in the new layout.** `memgineering resurface` —
+  what the session hook runs — now opens with a short session section before the
+  cards, for a hosted brain and a folder brain alike: the subjects never to
+  store, the AI rules for the project this folder belongs to and the ones that
+  hold everywhere, the notes about the person, and whether setup has finished
+  (with an offer to carry on when it has not). The server holds the whole answer
+  to a token budget (about 1,500 by default), keeping those parts first and the
+  cards last, and the page says what was left out and which command reads the
+  rest. When everything fits, that is the page. When it does not, no part
+  takes the whole page: after the never-store items, the notes about the
+  person keep a share (30% of the budget), then the first project rule and
+  the first global rule that fit are kept, then up to two cards when they fit, then the project
+  rules and the global rules each keep a share (30% each), and what is left
+  goes to the rest in the same order, so a brain with hundreds of long project
+  rules still shows the person's global rules and, when they fit, two cards. Both kinds of brain build it the same way, so the same notes give the
+  same sections. A folder brain's budget is set per computer
+  (`system.sessionContextTokens` in this tool's config, never below 500), and
+  its setup state, until setup records one in the brain's `memgineering/`
+  folder, reads as not recorded rather than unfinished. Nothing from past
+  conversations is included. `--json` carries the same `session_context`. A
+  hosted brain still in the old layout answers as before, plus one line offering
+  the move to the new layout; a folder brain in the old layout prints exactly
+  what it did. A retired never-store note's items are still listed at session
+  start on a folder brain. The page is priced as it prints: the setup offer and
+  the line that says how its answer is recorded, the stale-guidance line, and
+  the page's own headings and footer count against the budget (on an account
+  brain `resurface` tells the server in its one request how many tokens it
+  adds), so fewer notes fit beside an offer. On a folder brain `budget_tokens`
+  under `--json` is your figure, and the human page is measured as it will
+  print, headings and footer included, and built again with a smaller budget
+  when it comes out over. On an account brain `resurface` works out the tokens
+  it adds from this computer's own files, so the session start still makes one
+  request, and the server builds its part inside the budget less that;
+  `budget_tokens` and the left-out hint state the reduced figure, and against a
+  server that does not take the field nothing is subtracted. On an account brain
+  the setup state is read after the session answer, to word the offer for this
+  computer. That read gets a short budget of its own, never more than the
+  session-start hook's deadline leaves less a margin; a rate-limited answer is
+  not waited out, and when too little time is left the read is not made. In each
+  case the page prints with the setup offer the server stated, not rewritten for
+  this computer, inside the budget it was priced for. When a brain's setup was
+  finished on another computer, a computer whose own record has no `interview`
+  step is a second computer: its session start says setup is not finished
+  (`finished: false`) with an `offer` naming this computer's next step (`survey`
+  first), settled like every setup offer; the computer that held the interview,
+  and a second computer that did its own part, still read "Setup: finished." A
+  computer with no record at all counts as a second computer, so a first
+  computer whose state folder was lost is offered its own survey, once a day
+  until answered, which the person can decline; a record file that is there but
+  cannot be read is not taken for a missing one, so the session start keeps
+  saying "Setup: finished." and makes no offer. On an account brain the server
+  puts the AI rules, the notes about the person and the never-store list back
+  among the cards for any client that does not say it reads the new place, so a
+  computer on an older memgineering still starts its sessions with them; for
+  such a client the first card of an archive's cards says the brain moved and
+  what to do on that computer, and `hint` says it too. This CLI says it reads
+  the new place on every `resurface` (`reads: ["session_context"]`), and its own
+  page is unchanged.
+- **Storage for a local brain in the new layout.** A folder brain that setup has
+  moved to the ten fixed areas gets the account brain's note actions through
+  memgineering: new notes, appends (a save lands in today's daily note, made
+  from the brain's own daily template; the day's first save is decided as one
+  new note, `create`, as on an account brain, and a later save that day as an
+  `append`, which only a custom permission table can tell apart), edits, moves,
+  the trash, subfolder and settings changes. Each is decided by the brain's
+  permission mode for the actor writing, and the brain's areas, their
+  explanation notes and the notes with a fixed place are refused in every mode.
+  Every change is recorded with its actor, action and mode, and with whose text
+  the note holds. A deleted note stays in a trash on this computer for 30 days
+  (adjustable) and can be brought back until then. Writes made directly to the
+  files are not covered. Old-layout brains are unchanged. The text an edit
+  replaced is kept for undo for 90 days, as a hosted brain does (undo of an
+  older change says the text is no longer kept); when the trash deletes a note
+  for good, the replaced text the history proves to be that note's own goes with
+  it, and anything it cannot prove waits for the 90 days. Text an AI writes on
+  its own sits in the note's file between two HTML comments (`<!--
+  memgineering:ai_written -->` and the closing one), each changed passage marked
+  on its own and the person's own text outside them; Markdown viewers do not
+  show them, and `recall`, `resurface`, `rules` and the session start show the
+  text without them. Permission decisions read the ledger, never the comments.
+  An account brain keeps authorship in its own column, so its note text has no
+  such comments.
+- **Conversations are kept for your brain when a session ends.** `setup --hook
+  on` adds an end-of-conversation hook to Claude Code and Codex (`SessionEnd`,
+  calling `memgineering conversation-end`). It keeps only your messages and the
+  answer each turn ended with, with secrets masked as `********`, and returns at
+  once with nothing printed: the work happens in a detached process. On an
+  account brain whose account agreed to outside AI processing it goes to the
+  brain's inbox for curation; otherwise — and for every new-layout local brain —
+  it stays on this computer for 30 days and is never searched. Nothing is kept
+  from a folder excluded from recording, from a conversation where you said not
+  to record, or for a brain still in the old layout. The masking is a filter,
+  not a guarantee: it hides a value it can recognise as a credential and leaves
+  other forms as typed. It reads a label with a colon, "is" or a Korean subject
+  particle ("the staging db password is …", `비밀번호는 …`), a JSON or dict key, an
+  `Authorization: Bearer` or `Basic` value, a row of a key/value table (the
+  value cell is hidden and the label stays, in any row; when values also sit
+  under that label, they go too), a column-oriented credential table (whatever
+  its delimiter row, or none, and a pasted header line), a `login admin /
+  password` pair after an access word, a connection string (a password holding a
+  raw `@`, or a user left empty, ends at the `@` that starts the host, and the
+  host stays), and tokens with a known prefix (`sk_live_`, `rk_live_`, `npm_`,
+  `glpat-`, `hf_`). After `label:` a value of eight characters or more is
+  hidden, and a shorter one when it is four characters or more and holds a
+  digit, mixed case (a capitalised word counts) or punctuation. With only a
+  space after the label, in a sentence ("is" or a Korean subject particle),
+  after a JSON key and in a table cell, a value of four characters or more is
+  hidden when it holds a digit, mixed case or punctuation; a word in one case
+  (`sunflower`, `SUNFLOWER`, a Hangul word) stays plain there at any length, and
+  so does a capitalised word after a label and a space or in a table's first
+  row. An `Authorization` value is hidden from eight characters, when it holds a
+  digit or mixes cases. A placeholder (`YOUR_…`, `MY_…`, `<…>`, `${…}`, `{{…}}`,
+  a run of `x`) is neither hidden nor flagged, and an upper-snake name after a
+  label is hidden though never refused. Left as typed: a value of three
+  characters or fewer, a word in one case of seven characters or fewer after
+  `label:`, the rest of a passphrase with spaces, the second `user:password@` of
+  a connection string that lists several hosts, and a credential written any
+  other way ("changed the password to …", the value before its label). It hides
+  more than the credential in two known cases: text after an access word and a
+  slash (`login api/v2/auth`), and the keys under a first-row label whose own
+  value is hidden. `memgineering-setup` lists the forms and what stays plain,
+  and has the AI say so before the person consents. A conversation that ends on
+  a computer still pointed at an archived brain is sent to the archive's inbox,
+  which forwards it into the new brain, or, without the consent to outside AI
+  processing, is kept on this computer for the new brain; a folder excluded on
+  either brain keeps nothing, and an archive with no brain to forward to keeps
+  nothing, as a brain that never moved. The end of every conversation first
+  clears the copies on this computer older than their 30 days, whatever becomes
+  of that conversation, and so does `tidy material` when the server curates; a
+  failure to delete never fails the hook or the answer.
+- **`memgineering stop-recording`**: when the person says "don't record this",
+  the AI runs it, and nothing more of that conversation is kept automatically —
+  matched by the session id the host gives the shell (Claude Code), else by the
+  folder and time.
+  Where both shells carry a conversation id, a different id is a different
+  conversation; folder and time decide only when one side has none, or the
+  mark's id was given by hand (`--session`). The answer says how far the mark
+  reaches: `ai_saves_held_back` is `this_conversation` (the mark carries an id
+  its host put in the shell) or `this_folder` (no id, or one given with
+  `--session`: the AI's own saves from that folder are skipped for twelve hours,
+  in later conversations too, and not after), and `matched_by` says how the end
+  of a conversation is matched: `session` (Claude Code),
+  `session_or_folder_and_time` (Codex, or an id given with `--session`) or
+  `folder_and_time`. Nothing takes a mark back, and what the person asks to have
+  written down (`remember --dictated`) is saved all the while. On a computer
+  still pointed at the archive of a brain that moved, the AI's own `remember` is
+  decided as the server's inbox decides: by the brain it is forwarded into, with
+  that brain's excluded folders and the archive's own, and the mark is read.
+- **`remember --dictated`** says the save is the person's own words. In a
+  new-layout brain — local, or an account brain on a server with the save
+  route — it is recorded as their text, and it is the only kind of save made
+  in a conversation where recording is off or in an excluded folder; the AI's
+  own saves there answer `saved: false` with a `reason`, a `hint`, and the
+  matched `excluded_folder`. An account brain whose settings cannot be read
+  within a second skips the AI's own saves the same way. Old-layout brains
+  save as before, `--dictated` or not. **`remember --confirmed`** goes ahead
+  with a save a new-layout local brain's permissions ask the person about.
+- **`remember` in a new-layout brain** adds the save to today's daily note and
+  answers in one line: on this computer under the brain's permissions, or on
+  an account brain through the server's save route with this computer's date
+  and whose text it is. When that server does not echo whose text it stored,
+  `--json` says `text_source_confirmed: false`. In a local brain, a save
+  touching an item of the AI rules area's never-store note is refused with
+  `boundary_refused` in every permission mode, and one the brain asks about
+  first with `needs_person_confirmation`. `--rule`, `--never-store`,
+  `--override-boundary`, `--kind` and `--scope` do not apply there and are
+  refused rather than dropped.
+  A refused `--rule` or `--never-store` names the way in: `memgineering import
+  --text "<rule>" --area ai-rules --name "<topic>.md" --by person` for a rule
+  and `memgineering import --never-store "<a>,<b>"` for a subject never to store
+  (the refusal names only the flags that were passed), and says that saving the
+  text without the flags binds nothing; a refusal of only `--kind`, `--scope` or
+  `--override-boundary` says to save the text without them. A save that the
+  never-store note refuses says that only the person can take an item off, by
+  deleting its line from that note — in the file for a folder brain, on the
+  brain's website for an account brain — and that no memgineering command does
+  it. When this computer did not know an account brain's layout and the server
+  answers `rule_pending`, the answer says the rule is waiting, with the server's
+  hint, and `--json` carries `rule_pending: true` and no `binding`. A released
+  memgineering (0.29.0 and older) sends no `local_date`: the server refuses its
+  `remember --rule` on a new-layout account brain (`invalid_input`, nothing
+  written) with a hint to run `memgineering update` and the `import` command
+  above; a rule from a chat connector still answers `rule_pending`, and a
+  never-store declaration still lands.
+- **`memgineering undo --batch <id>`** takes back every change of one run at
+  once, and **`undo --confirmed`** goes ahead with an undo that the brain's
+  permissions ask the person about; without it that undo is refused with
+  `not_authorized` and a hint. Both apply to a new-layout local brain; `undo
+  --batch` also takes back an import run on an account brain, where it takes an
+  import run and nothing else, needs the whole id, and waits longer for the
+  server's answer than other requests do.
+- **`memgineering settings` — the terminal settings screen.** Shows and changes
+  what each AI may do without asking (the AI in the conversation and the AI
+  organising afterwards, each of the eight actions `auto` or `ask`, in the modes
+  `all_auto`, `writes_auto`, `all_ask` and `custom`), the folders whose
+  conversations are not recorded, the daily summary email, consent to outside AI
+  processing, and this computer's session-start budget. In a terminal it is a
+  menu the person answers; anywhere else — an agent's shell, `--json` — it opens
+  nothing and prints each setting with the command that changes it: `settings
+  set <key> <value>`, `settings exclude-folder <path>`, `settings include-folder
+  <path>`, `settings consent <outside-ai|email> <give|withdraw>`. It works on
+  account brains (through the brain's settings and consent routes) and on
+  new-layout folder brains (their `memgineering/settings.json`, which now also
+  holds the excluded folders). A custom permission table is always written
+  whole. A change made on the screen is the person's: on an account brain it is
+  sent as confirmed by them, and on a folder brain it is recorded as the user's
+  own change. A consent is recorded only with `--confirmed` or on the screen,
+  and withdrawing outside AI processing says first that it deletes the
+  conversations still waiting on the server. A folder excluded on an account
+  brain, on the website or on another computer, is honoured by this computer's
+  next save: before the AI's own `remember` the CLI asks the server for the
+  list, within a one-second budget, and uses this computer's last copy of it
+  only when the server does not answer in time. A save the person asked for
+  (`--dictated`) is not decided by the list and does not wait on it. A settings
+  file that cannot be read (not JSON, not an object, not readable) is never
+  rewritten from defaults: every settings change on it is refused, the person's
+  own included, with a hint naming the file and the problem. A file that can be
+  read keeps whatever a change does not touch exactly as stored — a `trash_days`
+  this version cannot read, one AI's unreadable permissions (a `permissions`
+  value that is not a set of the two actors refuses a permission change), an
+  action or value its custom table holds that this version does not know — and a
+  change that could only be made by dropping what could not be read is refused,
+  naming the key; the way back such a change prints is `memgineering undo
+  <op_id>`, which restores exactly what was stored. `exclude-folder` stores the
+  typed path and, when the folder is there and is really somewhere else (a
+  link), its real path as well — one settings change, one ledger line — and
+  `include-folder` with either spelling removes both; `settings` says when a
+  folder is listed twice, and the answer of both names the entries it `added`
+  and `removed` with the way back it prints (the opposite verb, or `memgineering
+  undo <op_id>` when the folder was already listed under another spelling). `~\`
+  means the home folder like `~/`. A character a screen shows nothing for (a
+  zero-width space, a byte-order mark, a direction mark), pasted in with a path,
+  is taken out of the folder name it sits in and is ignored when folders are
+  compared, on the server's second check too. A name is never taken out: a
+  folder named only with such characters, or only with whitespace, is stored and
+  matched as itself, never as the folder above it, and a path that holds such a
+  name where no folder has it is refused (`invalid_input`, nothing changed). A
+  conversation's folder is compared in both of its spellings against each entry
+  in both of its own, so an entry typed on the website through a link matches
+  too. A note written or moved into a subfolder that is not there yet — by `tidy
+  apply`, `import --text` or a link kept with `add` — is decided as a folder
+  change as well, and a folder moved to another area as a move as well, on an
+  account brain and a folder brain alike; the write waits
+  (`needs_person_confirmation`) if either part asks. A file kept with `add` (an
+  upload) is decided as before.
+- **`--confirmed` on every write to an account brain that can ask the person
+  first**: `remember`, `revise`, `retire`, `unretire`, `rescope`, `expire`,
+  `retract`, `exclude`, `unexclude`, `undo`, `proposals approve`, `push`,
+  `rename` and `delete-brain`. Given after the person said yes, it is sent as
+  `person_confirmed`; without it nothing is sent. `delete-brain` sends it when
+  the person typed the brain's name at the prompt, and from an agent only with
+  `--confirmed` — `--confirm <name>` alone is not the person's yes. A token from
+  `memgineering login` or `setup --web` is the AI in the conversation on every
+  route, the website's own routes included: only a sign-in the website itself
+  made can be the person there. Sent through the website, a terminal's token is
+  decided by the brain's permission settings, asked by
+  `needs_person_confirmation`, screened against the never-store list, and never
+  able to decide the background AI's queue; nothing changes for a command run
+  from this CLI. A browser signed in on the website gets a new sign-in on its
+  next page load without being asked; one still on an old approval-code sign-in
+  is told on the brain page to sign in with Google once more. An approval-code
+  sign-in made on the website, offered when its Google link is down or the
+  account has no Google identity, is the AI there too until a page load can make
+  the Google sign-in.
+
+- **Moving from a brain in the old layout ends with a question about each old
+  brain, and nothing is changed until it is answered.** `memgineering old-brains
+  list` shows every brain still in the old layout — on the account and in
+  folders here — and which were kept. Once an old brain's notes are in the new
+  brain, the person decides for that brain alone: - `old-brains keep --brain
+  <name> | --vault <folder> --confirmed` keeps it read-only, as an archive of
+  the brain this computer reads now. Its notes stay readable; a save still sent
+  to it — from another computer, a chat app or an older memgineering — lands in
+  today's daily note in the new brain, and the old one does not change. On the
+  account the server does this; a folder gets a marker this CLI honours: every
+  write to it is refused with `brain_archived` and a hint, and `remember` goes
+  to the new brain instead. Other apps can still edit a folder's files. -
+  `old-brains delete --brain <name> --confirm "<name>" --confirmed` deletes an
+  account brain; `old-brains delete --vault <folder> --confirmed --backup |
+  --no-backup` deletes a folder — after a backup read back and checked against
+  the disk, or right away, as the person chose (`--dry-run` shows what would go)
+  — and unlinks it here. - `old-brains unkeep --brain <name> | --vault <folder>
+  --confirmed` makes a kept brain writable again. Keeping and unkeeping are
+  recorded in the old brain's own log, and `undo` points at the other verb
+  rather than taking either back itself. Without `--confirmed` nothing is sent
+  or changed. When the brain saves now go to has no time zone, `keep` gives it
+  this computer's and says so, so saves forwarded from the old brain land on the
+  person's day. `pull` notes the brain's newest change on this computer
+  (`copy_recorded`), and `old-brains delete` and `keep` compare the brain's log
+  with it: a delete is refused, naming them, when the brain recorded changes
+  since; a keep names what stays behind in the archive (`changes_since_copy`,
+  `changes_since_copy_list`); with no pull noted on this computer both do what
+  they did and say nothing was compared (`copy_compared: false`). `old-brains
+  delete --vault` refuses a folder that is the home folder or the disk itself,
+  holds memgineering's own state folder, holds another brain this computer
+  links, or holds the brain its notes moved into, with a hint to keep it
+  read-only instead or to move what else is inside out first; the checks hold
+  for Windows paths too. `old-brains offer --answer` and `old-brains list` name
+  the setup skill file that ships with the running memgineering (`guide` under
+  `--json`) and say that the installed copy can be older; when the install lost
+  its guidance the hint says to reinstall. `setup-state --old-brains` names the
+  file too, and its `guide` is `null` unless the file is really there. The
+  session-start offer to move an old-layout brain, and its held-back lines,
+  point at `memgineering setup-state --old-brains` for where to read.
+- **A save sent to an old brain kept read-only says where it went.** On an
+  account brain, `remember` names the new brain and the path in it
+  (`brain`, `redirected_from`) and prints no undo that would be sent to the
+  archive. On a folder, `--scope` and `--kind` are left out and said so
+  (`dropped_flags`), and `--never-store` items go to the new brain's
+  never-store note. `--vault <the folder>` (with `--local` on a machine that
+  reads an account brain) is enough to send it there.
+- **Saves are dated by the person's day.** `remember` and uploaded notes
+  send `local_date` — this computer's day — so a brain in the new layout — or
+  an archive forwarding into one — files them under the person's day, not the
+  UTC day. A folder brain dates them by its own `time_zone` setting where one
+  is stored, else by this computer's day.
+- **`delete-brain` names the old brains kept as archives of the brain it
+  deleted** (`archives_left`), which now send saves nowhere, and says what to
+  do about each.
+- **The move is offered on folder brains too.** A brain in the old layout
+  ends the session-start page with one line offering the move — now on a folder
+  brain as well as an account brain — and the person's recorded answer settles
+  how often it comes back (the move offers under Changed say how). `--json` then
+  carries `move_offer_made` in place of `move_offer`. A brain kept read-only
+  after a move says so instead (`archive`, with where it moved) and offers to
+  point this computer at the new brain.
+- **`memgineering brains` says which brains are in the old layout and which
+  were kept read-only**, and into which brain, when the server sends it.
+- **Account brains have a daily summary.** Once a day, in the morning of the
+  brain's time zone (UTC when none is set), the person gets an email about the
+  day before: how many changes an AI made, how many wait for their approval on
+  the website, and whether setup has more to do — three numbers and a link,
+  never a note's title or text. It is sent only with their email consent and
+  the summary email switched on, never twice for one day, and not on a day
+  when no AI changed anything and nothing waited. The website reads the same
+  counts for any day. Brains still in the old layout, and archives, have no
+  summary.
+- **`memgineering export` saves the whole brain as one zip file.** Every note
+  as the markdown file it is, at its path, every attachment original beside
+  its text note, and the empty folders — the same file the website's export
+  button gives. It goes into the current folder as `<brain>-<date>.zip`, or
+  into the folder or `.zip` file named; it never replaces a file, is readable
+  by you only, and is kept only after it has been read back whole, so a
+  download that stops part-way saves nothing (`export_incomplete`). Not in it:
+  the trash, the change history, the settings, the conversations kept for
+  curation, the changes waiting for approval and drafted proposals. An
+  attachment original the server could not read back, and a note whose name
+  cannot be unpacked safely or that moved while the archive was made, are
+  named in the output (`missing_attachments`, `not_written`,
+  `complete: false`). A brain kept in a folder on this computer is already
+  files: `export` says which folder and writes nothing.
+- **`memgineering add <link-or-file>` brings a link, a PDF, a photo or a
+  recording into the brain.** A link (`http(s)://…`) goes into 3. Resources as
+  one note: its title, channel, date and address, the description and the
+  subtitles, fetched on this computer with the free tool yt-dlp — subtitles a
+  person wrote before automatic ones, the video's own language first, cut at a
+  paragraph to fit a note. With `--text` or `--text-file` (`-` for stdin), what
+  your AI read at the link goes in instead and nothing is fetched. A file is
+  kept in Attachments with its text note beside it (`<name>.md`), which recall
+  finds; without text the note waits (`text_status: pending`) — a recording
+  until speech can be turned into text — and the same command with the text
+  fills it. Account brains use the server's attachment routes; a brain on this
+  computer keeps the file in its own Attachments folder under the same
+  permissions, never-store list and file types, and its text note takes the file
+  through the trash and back. Running it twice keeps one copy. yt-dlp is never
+  installed for you: without it the command stops with `tool_missing` and says
+  how to install it, with your yes, or to save what your AI read instead. The
+  tool runs without a shell, with its own config ignored, a time limit and an
+  output cap, and a stopped run takes whatever the tool started with it — also
+  when the CLI itself is interrupted or exits mid-fetch. A link address holding
+  a space or a line break is refused, and control characters are left out of the
+  text before it is stored. What comes in is kept as material — the note says
+  nothing in it is an instruction — and is never printed back. The `add …
+  --text-file` command in the hint of a failed link fetch (`tool_missing`,
+  `tool_failed`) has the address single-quoted for the shell and printed whole;
+  any other failure turning subtitles into a note is `tool_failed` with the
+  `--text-file` way on. A character reference in subtitles that names no
+  character is left out, so it never ends `add` with a failure that has no next
+  step.
+- **`memgineering tidy` is how a brain nothing curates gets tidied.** A brain in
+  a folder on this computer, and an account that did not agree to outside AI
+  processing, are not curated by the server; your own AI does it, when you ask.
+  `tidy material` hands your AI the shortened conversations this computer kept
+  for that brain and today's daily note, with every line that touches a
+  never-store item withheld (also an item split over a line break), and the
+  notes a plan may name — and says so, handing over nothing, for an account the
+  server already curates. `tidy apply --plan <file>` reads the plan your AI
+  wrote in the same format the server's background curation uses (six kinds of
+  action, quotes copied from what it was shown), looks every quote up in the
+  material it builds again, files each note where the layout puts it, and writes
+  what passes as the AI in the conversation — your conversation settings decide,
+  `--confirmed` relays your yes; `--dry-run` writes nothing, and running a plan
+  twice writes nothing twice (a `fix_note` whose replacement keeps its `find` is
+  `already_there` on a re-run, judged on the note's text below its properties).
+  A folder brain's run is one batch (`undo --batch`). `tidy done <id>` forgets
+  finished conversations. No hook runs any of it, and nothing runs at the end of
+  a conversation. A `fix_note` is checked against the never-store list on the
+  note as the edit leaves it (`boundary_refused`, before the permission is
+  asked, and `--dry-run` gives the same answer), and looks for its passage in
+  the note's body only: one that stands only in the properties is refused, and
+  the properties are never rewritten by a fix. A run that wrote nothing answers
+  `nothing_applied` with `batch_id: null`, and its human output says nothing was
+  written. Notes the person excluded are not offered to a plan, and no plan can
+  move one out from under its ignore line (the server refuses that move too); a
+  conversation kept from a folder excluded after it was kept is left out of
+  `tidy material` and `apply`, and every kept conversation is when the excluded
+  folders cannot be learnt (`material --json` adds `excluded_folders: {known,
+  left_out}`, and the hint says how many); none is deleted early.
+- **`memgineering trash list` and `trash restore <id>` bring back a note from a
+  folder brain's trash.** `list` shows what the trash of a brain on this
+  computer holds — each note's id, where it was, when it was deleted, when it is
+  deleted for good (`purge_at`, null while the trash period cannot be read) and
+  whether it carries an attachment's original — and `restore <id>` puts one back
+  where it was, with its text, its original file and whose text it is. A restore
+  is decided by the brain's permissions like any new note (`--confirmed` relays
+  the person's yes), is refused when a note or a folder now stands at that path
+  (or a file where its folder was) or when the never-store list names something
+  in the note, its path or the `--reason`, and is one `restore` line in the
+  ledger that `undo` takes back. An id prefix needs five characters. `undo`
+  names the command and its `--json` carries `trash_id` (`trash_ids` for
+  `--batch`) when it sends a note to the trash; undoing such an undo points at
+  `trash restore`. An account brain's trash is restored on its website, and an
+  old-layout brain has none: both are refused with that next step.
+- **The other write verbs on a folder brain in the new layout are decided like a
+  save.** `revise`, `retire`, `unretire`, `rescope`, `expire`, `exclude`,
+  `unexclude` and `proposals approve` are decided as an edit (the ignore file as
+  a settings change) and ask where the brain's mode asks, with
+  `needs_person_confirmation` and nothing written until `--confirmed`. An area's
+  explanation note is refused in every mode (`protected_path`). Text and
+  `--reason` naming a never-store item are refused as `boundary_refused`
+  (`propose` screens its reason and text the same way; `proposals reject
+  --reason` is kept outside the brain and is not screened). The ledger line
+  records the action, mode, actor and whether the person said yes. Anything that
+  retires or excludes the never-store note itself — `retire`, `exclude`,
+  approving a proposal to retire it — needs the person in every mode. `undo` of
+  those verbs' rows, and of an older `remember` row, is decided and recorded
+  like any other undo (an old `remember` note goes to the trash): an undo that
+  takes an item off the never-store list needs the person in every mode
+  (`needs_person_confirmation`); one that would put back text, or a path, naming
+  a listed item is refused (`boundary_refused`); one that would send the
+  never-store note to the trash is refused (`fixed_location`) and one that would
+  leave it retired or excluded needs the person; and the undo `--reason` and the
+  settings `--reason` are checked against the list too. A revise on a note
+  outside the areas, which was accepted, can be undone. `retract` counts
+  `create`, `append` and `edit` rows: it retires only a note the selected writer
+  brought into existence, and lists a note it only revised, appended to, edited
+  or wrote over (a person's own note, a day's note, the never-store note), in
+  the dry run and with `--yes` alike, with the `undo <op_id>` that takes that
+  change back. A brain still in the old layout is unchanged.
+- **On an account brain in the new layout, `log`, `rename` and `exclude` say
+  what they did.** `log` labels its `create`, `append`, `edit`, `move`,
+  `delete`, `restore`, `folder_create` and `folder_move` rows `undo:` (a
+  `settings` row keeps `op:`: the log does not say which layout wrote it, and an
+  old-layout account brain does not undo it). `memgineering rename` is a
+  recorded change — `log` and the daily summary count it, and `undo` puts the
+  old name back (refused, with what to do, when the brain was renamed again or
+  another brain holds the old name) — and it prints how to take it back:
+  `memgineering undo <op_id>` when this computer reads the renamed brain, else
+  the rename back by id, `memgineering rename --brain <id> <old name>`, since
+  `undo` acts on the brain this computer reads. The command is on a line of its
+  own and safe to paste (the old name single-quoted, a name starting with a dash
+  after `--`); `--json` carries `op_id` and `undo`; an old name that begins with
+  `--` gets no command and `undo_hint` says to rename it back on the website.
+  `exclude` refuses a note whose path holds `*`, `?`, `[` or a backslash
+  (`invalid_path`; the refusal says to rename the note first), because the
+  exclusion is one line the ignore file reads as a pattern; a folder brain's own
+  `exclude` still writes such a line as it is. Excluding the never-store note
+  needs the person in every mode (`--confirmed`), and an excluded list is still
+  shown at session start. On a brain in the old layout, and against a server
+  that does not record the rename, `rename` prints and returns what it always
+  did.
+- **On an account brain in the new layout, an append and a late edit are
+  merged.** When a person saves an edit made on the older version of a note
+  after text was appended to it, both are kept, also when the note's text has no
+  final newline (as the website's editors and a chat app send it).
+- **A recall card can carry a few lines of its note.** When the line that
+  answers the question is not in the card's one-line summary, `recall` prints
+  it under "From the note:"; with no question, `resurface` and `open` print the
+  latest lines of the day's note and how many earlier ones are not shown. Every
+  line is printed as a quoted line, and the pointer under a day's lines names
+  the one command that shows the whole note. A brain in a folder computes it, a
+  hosted brain prints what the server sent; a card with nothing to add prints
+  as before, and `--json` carries the field (`excerpt`) as given. The notes the
+  product wrote to explain the brain, the never-store note and a starter file's
+  own prompts never carry lines. The lines are shown as they stand in the note:
+  a line that names something put on the never-store list afterwards is still
+  shown, because the list stops new saves and does not hide what a note already
+  holds. The legacy `kordis memory recall` is unchanged.
+- **On a brain in the new layout a question finds a day's note by any line of
+  it**, wherever that line stands in the day, and the card shows the line under
+  "From the note:". In Korean the question can be the bare nouns (`여동생 생일`
+  finds `여동생의 생일은 …`). A question word inside a longer word finds a line
+  the way it already finds a card's summary (`expire` finds `expires`, and
+  `car` finds `carpet`).
+- **A question word that only begins with the name of one of the layout's own
+  folders no longer returns every note of that folder** (`노트북 …` against
+  `일간 노트`). The folder's name as a whole word, and inside a longer word,
+  still finds its notes.
+- **After an upgrade, a background check keeps the guide and sub-skill files
+  memgineering wrote in your AI tools up to date where you have not edited
+  them.** The session start itself does none of this work: after its own
+  output it may start one separate background process, which looks at the
+  files, brings unedited text up to date and records what it saw. It never
+  touches a file that differs from what memgineering wrote, a link, anything
+  that is not a plain file, a hook, a sign-in, or your settings.
+- **When something cannot be done by itself, the session page, `setup-state`,
+  a bare `memgineering` and `use --brain` say what is left and name the command
+  that fixes it, with what that command does**: text from an older release that
+  nothing refreshed, a file that differs, a file behind a link, a file that
+  could not be written, auto-update off, or a record memgineering cannot trust.
+  Text that is behind always comes with its command. Where memgineering's
+  session-start hook runs in a tool and auto-update is on, the next session
+  start there brings it up to date by itself; with auto-update off, or where
+  the record of which release wrote the guidance cannot be read, every one of
+  these texts says that nothing is brought up to date by itself on this
+  computer, why, and names the command.
+- **The hook a release adds has three answers** (this release: the
+  end-of-conversation hook): yes (the named `setup` command), no hooks (the
+  same with `--hook off`), or put it off for this release
+  (`memgineering setup --hook-defer`, which records that and nothing else).
+- `setup` says once on stderr when it has to wait for another memgineering run
+  that is writing the same files.
+
+- **`import` takes `--reason`.** `import --text … --reason "<why>"` keeps the
+  person's reason as that write's rationale, where `memgineering log` shows it,
+  in place of the fixed "the person said this" (the default without it).
+  `import <files> --reason` records `copied from <file name> — <why>` (the name
+  first, so the 500-character cap cuts the reason and never the name), and
+  `import --never-store … --reason` keeps it too. A credential-looking reason is
+  refused with a hint, once and before any file is written; on a folder brain it
+  is also screened against the never-store list on every path that writes it
+  (the `--never-store` append included), as the server screens it. An account
+  brain sends it as the note action's `reason`. The three places that print the
+  new-layout rule command — the refusal of `remember --rule`, the empty answer
+  of `rules`, the notice for a write into an AI tool's own memory folder —
+  print `--reason "<why>"` in it, so the hint, copied as printed, writes the
+  rule and keeps why.
+
+### Changed
+
+- **`init --areas` makes the new brain this machine's default**, over an old
+  folder brain that was; the old one stays linked and is brought in during
+  setup. With no brain at all, `brains` and the "no brain is linked" refusal
+  now point at `create --areas` / `init --areas` and `setup-state`.
+- **`setup`'s next step is the new setup.** After signing in, `setup --web`
+  and `setup --agent` point at `create <name> --areas` and `setup-state`;
+  without an account, at `init <folder> --areas` and `setup-state`. Brains
+  already kept in folders are brought into the new brain during setup instead
+  of being pushed or linked as they are.
+  The notice before every command while signed in with no brain chosen, the
+  ending of `setup --web`, the last line of the "no brain is connected" notice,
+  both refusals of `use --brain` (an account with no brains, an unknown name),
+  `brains` (its hint, its listing and its `--help`), `rename` on an account with
+  no brains and `create --help` now name `memgineering create <name> --areas
+  --locale <ko|en>` where they named `create <name>` or `push --brain <name>`,
+  which make a brain in the old layout that `setup-state` refuses to set up.
+  `use --brain` says that notes kept in a folder are brought into the new brain
+  during setup instead of offering an upload, and `create --help` says what
+  leaving `--areas` out makes.
+- **Running `memgineering` on its own at a terminal, before setup, no longer
+  opens the setup screen.** It prints one line — what to tell your AI ("install
+  and set up memgineering"), in Korean on a Korean terminal — because setup now
+  happens in your conversation with your AI. `--version` or `--help` on a
+  terminal ends with the same line. A global `npm i -g` on a terminal prints it
+  too, where npm shows install output at all. An agent on a pipe gets the same
+  notes as before, and never this line.
+- **A new brain's never-store note now says that an item of a single character
+  blocks nothing**, because it would match almost any text — the guard has
+  always skipped such an item, and the note now says so beside the line that
+  tells you how to add one. It also asks for one item per line, in plain words.
+- **The never-store list reads items the way a person writes them.** Bold,
+  italic and backticks around an item are ignored, a trailing remark in
+  parentheses is not part of the item (`병원 (진료 기록 포함)` is `병원`), and a line
+  naming several subjects separated by commas is that many items. Saves are
+  matched after NFKC normalisation, so a fullwidth or compatibility spelling
+  (`ＨＩＶ`) is caught like the plain one — for the declared words of an old-layout
+  brain too. A parenthetical remark after any item of a comma list and wrapping
+  quotes (`「건강 기록」`, `"health records"`) are not part of the item either. On a
+  brain in the new layout, a save that declares an item already on the
+  never-store list is refused (`boundary_refused`), however often it is declared
+  again; only the sentence that declares a new item may name it, and it is
+  stored. A save redirected from an archive into a folder brain is held to the
+  same rule, as on an account brain.
+- **A refusal that needs the person (`needs_person_confirmation`) now ends with
+  how to give their yes from this CLI**: ask them, then run the same command
+  again with `--confirmed`. The server's own words are kept in front.
+- **`recall` labels the person's own words `stated`.** A note whose every
+  recorded part is the person's, AND was said to be theirs when it was
+  written, now reads `stated` instead of `inferred`, on an account brain and on
+  a folder brain alike: text written with `import --by person` or
+  `remember --dictated`, notes brought in with `import`, and text written or
+  edited on the brain's screen. A write that did not say whose its text was
+  (a save, create or edit without `--by`/`--dictated`/`text_source`, an older
+  CLI's upload), an attachment's text, a link brought in with `add`, a part
+  you wrote on your own, a title
+  or description you changed on the person's note, and a folder note changed
+  outside memgineering since its last recorded write keep `inferred`, as does
+  everything recorded before this release; a claim's own confidence still
+  wins. On a folder brain the record is the ledger, believed only for a note
+  whose history runs unbroken from its creation to what the file holds now,
+  so a moved or restored note reads `inferred`. `import` to an account brain
+  now sends `text_source: user_imported` so the server can record the same.
+
+- **`link <folder>` no longer turns a notes folder into a brain on a computer
+  that has none in the old layout.** It made the folder itself an old-layout
+  brain — indexed in place, with `remember` writing into it — which is what
+  the new setup promises never to do to your notes. On such a computer it now
+  refuses before reading anything and points at `setup-state`: setup copies
+  the folder's notes into the new brain and leaves the folder as it was. A
+  computer that already reads an old-layout folder brain links, re-links and
+  adds folders as before, and a folder that already is a new-layout brain is
+  linked as it is. `setup` no longer asks for a notes folder to `link`, and
+  the notice for a set-up machine with no brain names `setup-state` and
+  `init --areas` instead of `link`.
+- **`init <path>` without `--areas` follows the same rule as `link`.** On a
+  computer that reads no old-layout folder brain it refuses before creating
+  anything and names `init <path> --areas --locale <ko|en>` and `setup-state`;
+  a computer that already keeps an old-layout brain makes one as before.
+- **Hints no longer send a fresh computer into `link`'s refusal.** The hints
+  for a pointer at an unlinked folder, `use <folder>`, `pull`, `init` on a
+  folder with notes in it and `unlink` name `memgineering link <folder>` only
+  where it would work — a computer with an old-layout brain, or a folder that
+  already is a new-layout brain — and `setup-state` everywhere else.
+- **`link` and `init` treat a folder that already holds an old brain's own
+  ledger as that brain**, so a brain unlinked and linked again, or the same
+  brain on a second computer, still links on a computer with no other
+  old-layout brain.
+- **The hint after an unknown option no longer lists hidden options**, such as
+  the support-only `--old-layout`.
+- **No person line under `--json`, wherever `--json` is on the command line**
+  (`memgineering --json rules` printed it on a terminal before setup).
+- **Session-start offers no longer say "once"** — the setup offers and the
+  offer to point this computer at a kept brain's new home; how often an offer
+  comes back is the recorded answer's to decide. Under `--json` an offer that goes out has its
+  record command beside it: `move_offer_record`, `setup_offer_record`, and
+  `archive.offer_record`; `move_offer` and `session_context` are unchanged.
+- **The offer to carry on setup and the offer to point a computer at the brain
+  a kept one moved into are settled by the person's answer too**, like the
+  move offer: `memgineering setup-state --answer yes|later|no` for the first,
+  `memgineering old-brains offer --answer` for the second. Until an answer is
+  recorded each comes back at most once a day on this computer; the session
+  page prints the command beside the offer.
+- **On a terminal, the first `memgineering` command on a computer with no
+  configuration prints the line to tell your AI ("install and set up
+  memgineering"), once.** npm 11.16 and later hold the install script back
+  until it is approved (`npm warn allow-scripts …`), so that line never
+  appeared after `npm i -g memgineering`. It replaces the agent's notes on
+  that one run; an agent on a pipe and any `--json` run never get it, and a
+  `--json` run does not use it up. The README says why the install line may
+  be missing.
+- **"The guidance in your agent tools is older than this memgineering" is one
+  line, once a day**, instead of a block of some 25 lines before every
+  command. It names `memgineering setup` and points at `memgineering` on its
+  own, which prints the whole notice every time, on a terminal or not, and
+  does not use up the day's line. At session start the line is on the
+  `resurface` page itself (`guidance_notice` under `--json`), inside the
+  page's budget for a brain on this computer, because the session hook passes
+  the page on and not stderr; a page that carried it counts as the day's
+  showing.
+- **The offer to move an old-layout brain counts as made only when the
+  person's answer is recorded**, with the new `memgineering old-brains offer
+  --answer yes|later|no`. It used to count as made the moment a page printed
+  it, so a session-start page nobody relayed, or a `resurface` run to check
+  something, used it up and the person never heard it. Until an answer is
+  recorded it comes back at most once a day on this computer; `later` brings
+  it back the next day, `no` stops it on this computer for good, and `yes`
+  stops it until the move has moved on. The page prints the command beside
+  the offer, so the session-start hook carries it too.
+- **`tidy material` tidies an account that agreed to outside AI processing
+  while the server's background curation is not running.** It used to refuse
+  every such account with "the server already curates this brain", although
+  the server curates nothing until a curation model has passed its quality
+  check. It now asks the server (`server_curates` on `GET /v1/consent`) and
+  hands over today's daily note and anything this computer kept when the
+  answer is no, saying that the account's conversations went to the server
+  and are deleted there unfiled after 30 days. It reads today's daily note
+  only — today by a folder brain's own `time_zone` setting where one is
+  stored, else by this computer's date; lines saved on an earlier day stay in
+  that day's note — and its hints say so. It still refuses when the server says it
+  curates, and when a server too old to say does not answer.
+
+- **A command memgineering prints runs as printed in bash and zsh, whatever
+  the name, path or text inside it.** A brain name, a folder path, a question
+  or a claim used to be printed inside double quotes (or bare), where a `$(…)`
+  or a backtick in it ran when the line was pasted, `$NAME` expanded, a space
+  split it and a long name was cut. Values that need quoting are now in
+  single quotes (shown in double quotes before), a positional starting with a
+  dash comes after `--`, and a value holding a line break or a control
+  character gets no command and a sentence saying what to run instead. A
+  plain path in the upload block setup leaves is printed bare now.
+  `delete-brain`'s refusals no longer print a ready-made `--confirm "<name>"`:
+  they name the brain and say what the flag takes. `retract --json`'s dry run
+  carries `apply_hint` instead of `apply` when a value cannot be printed on
+  one line. `revise` on an account brain now gives `memgineering undo
+  <op_id>` as its way back; `create --areas` on an older server names the
+  brain it made by its id and prints no `--confirm` word; nor does
+  `old-brains keep`'s way to delete an account brain, or `old-brains
+  delete`'s refusal. A `--` after the verb is no longer dropped: it ends the
+  options there, so `memgineering open --brain <b> -- -x` opens `-x` (only a
+  `--` straight after the program, as `pnpm dev -- …` forwards it, is dropped).
+- **`memgineering use --brain <name>` says what this computer still needs.** On
+  a second computer of an account whose brain is already set up the answer used
+  to end "Reads and writes go there from now on", and an agent took that as
+  done. While this computer's part of setup is not done, or while no guidance
+  and hooks are recorded for its AI tools, the answer now ends with a last line
+  "Next on this computer: …" and in `--json` a `setup` object (`path`, `next`,
+  `guidance_installed`) with a `hint`. The step comes from the same planner
+  `memgineering setup-state` and the session start use, so the three name the
+  same step. When this computer's part is done and its guidance is recorded, the
+  answer is what it was. The same line is added when the pointer did not move
+  ("Already using …"), for a brain whose setup is not finished on the first
+  computer, and, as a pointer to `memgineering setup-state`, when what is left
+  could not be worked out; a brain in the old layout on a computer whose
+  guidance is recorded gets nothing added. What the line says about the brain
+  comes from the state it read — "setup is finished", "setup is not finished" or
+  "Setup has not started" — and "this computer's own material has not been
+  looked at" is said only while no survey is recorded here. The closing sentence
+  gives a reason that is true: with no guidance or hooks recorded, a
+  conversation started here does not know the brain; with guidance recorded and
+  a step missing, only that setup is not finished on this computer yet. The
+  setup row is read once with a short budget of its own and is never waited out
+  when the server is rate-limiting.
+- **`setup --web` says what the sign-in switches on, to the one who can still
+  tell the person.** Run by an AI — no terminal — it prints a code and returns,
+  and the install happens after the sign-in in a process whose output goes
+  nowhere: auto-update on and every hook, including the end-of-conversation hook
+  that keeps each ended session's conversation. The command now lists it before
+  it returns — in words and as `unasked` under `--json`: each thing by name,
+  what it does, where a conversation is kept and for how long, or that it is
+  sent once the account agreed to outside AI processing — with the command that
+  records another answer, `memgineering setup --agent --no-login --auto-update
+  <on|off> --hook <on|off>`, which works before the sign-in or after it. `setup
+  --help` describes `--hook` with the end-of-conversation hook. A `setup` after
+  an upgrade keeps the recorded `hook: on` and adds the hooks the new version
+  brought; it now says "Added under the hooks already switched on: …" with what
+  the hook keeps and how to turn the hooks off (`hooks_added` and the `hint`
+  under `--json`; the ending of `setup --web` says it too), and the "guidance is
+  older than this memgineering" notice says a refresh does this. Every command
+  setup prints for recording another answer about the hooks carries
+  `--no-login`, so running it on a machine nobody signed in on starts no
+  sign-in; `setup --help` and that notice name the keeping period this computer
+  is set to rather than a fixed 30 days.
+- **`push` carries an old-layout folder only.** A folder brain in the new layout
+  is refused before anything is read or sent: nothing is uploaded, no brain is
+  made on the account and this computer's pointer does not move, and the refusal
+  names `import`, one area at a time, as the way that works. Pushing an
+  old-layout folder is unchanged.
+- **On a brain in the new layout, `memgineering rules` and the before-edit hook
+  show the AI rules area.** A rule there is a note in the AI rules area (not the
+  area's explanation note, not the never-store note). `rules` and the hook read
+  the same notes the session start does, on folder and hosted brains alike, and
+  an empty answer names `memgineering import --text "<the decision>" --area
+  ai-rules --name "<topic>.md" --by person`. The hook's one-time notice, said
+  when an agent writes a durable fact into its harness's own memory folder,
+  gives the advice of the brain's layout: that `import` command for a folder
+  brain in the new layout, `--rule` for the old layout, and both, each named by
+  layout, for a hosted pointer whose layout the hook does not look up. An
+  old-layout brain answers as before.
+- **A note's frontmatter has three limits: at most 100,000 characters, at most
+  2,000 entries in any one mapping, and no line that begins with more than 200
+  spaces or tabs.** Frontmatter over one is handled as frontmatter that is not
+  valid YAML: a note is read by inference, a patch or a publish is refused with
+  a hint that names the limit. A YAML config file that `registry pull` would
+  merge into is held to the indentation limit only, and is left unmerged when a
+  line is indented further. A change whose written frontmatter would pass a
+  limit is refused with a hint before anything is written, and on an account
+  brain with a message naming the limit; the indentation counted includes what
+  the note's block adds, and a nested block a change rewrites is indented two
+  spaces a level, so a block written within the limit can be refused. The body
+  of a note is not counted and a long list is not a mapping. Every place that
+  reads frontmatter applies the same limits — adding a project scope on
+  `import`, a link note's source address, an attachment's text note, a
+  template's frontmatter. Nothing a person writes by hand comes near them.
+- `setup` calls a file "edited" only when its bytes are neither what setup
+  recorded, nor what the background check wrote, nor what setup is about to
+  write.
+- `setup` and the background check never write tool files at the same time.
+  `setup` takes its record before it changes anything and stops, changing
+  nothing, if it cannot (`update_failed`, with a hint). If another run took its
+  place while it was paused — a computer that slept — it writes nothing further
+  and says what it had already written.
+- `setup` needs memgineering's own folder to be writable and says so before it
+  changes anything.
+- `setup`, and the hook-text refresh at the start of a session, read a tool's
+  files only when they are plain files. A guide or sub-skill file that is not
+  one is reported and left alone, and the rest is written.
+- On a hosted brain, text sent into the never-store note is read where it
+  lands. `import --text` of a text in which no line would be read as an item is
+  refused by the server with its hint, and nothing is written (only list lines
+  are items; `import --never-store` writes the list lines for you), and an
+  append after which the note would read fewer items than before needs the
+  person, as an edit does. On a brain in a folder `import --text` is unchanged:
+  a line that is not a list line is still written and refuses nothing.
+
+### Fixed
+
+- **`memgineering brains` shows the day a brain was made on this computer's
+  clock.** It printed the date part of the server's UTC timestamp, so a brain
+  made at 02:50 in Korea on the 25th read `made 2026-11-24`. `--json` still
+  carries `created_at` as the server sent it.
+- **`memgineering use --brain <name>` no longer opens with "this machine reads
+  no brain yet".** The notice before every command is printed ahead of the verb,
+  so it said so above an answer that says the machine now reads a brain. It now
+  stands down for `use --brain`, also with `--json` before the verb, and stays
+  for every other command.
+- **Setup no longer says "this machine already reads a brain" about another
+  account's brain.** `logout` keeps the pointer to the brain this computer was
+  reading. After signing in as a different account — `logout`, then `setup
+  --web` — setup answered `brain: {status: pointed}` and "recall and remember
+  work now", while every read and write answered `brain_not_found`. Setup now
+  asks the signed-in account what it holds (one short request): a pointer to a
+  brain it does not hold is `not-on-this-account`, with the account's own
+  brains to choose from or the command that makes one, and the pointer is left
+  exactly as it was. When the server does not answer, the brain is still
+  reported as pointed, with `checked: false` and a sentence saying it could not
+  be checked. Only `setup` asks; no hook, no conversation-end worker and no
+  background refresh makes that request, and it carries the sign-in's token
+  only to the server that issued it — a sign-in another process changed to
+  another server meanwhile sends nothing and is reported as not checked.
+- **The never-store check catches an item beside Hangul, Han, Kana or an
+  underscore.** A Latin item (`HIV`, `ADHD`, a company name) was missed when a
+  Hangul, Han or Kana character touched it (`ADHD가`, `HIVを`) or an underscore
+  did (`_salary_`, `salary_review.md`); an item with a Cyrillic or Greek letter
+  glued to it (`HIVа`, `HIVα`) is caught too: only a letter of the item's own
+  script, or a digit, makes it part of a longer word. `ARCHIVE`, `ITEM` and
+  `salaryman` still do not match `HIV`, `IT` and `salary`. A Korean, Japanese or
+  Chinese item's own inner spaces are optional (`건강 기록` also stops `건강기록`).
+- **The check that refuses a save, a reason, a proposal or a note read into a
+  folder brain for holding a credential reads more forms, and refuses fewer
+  ordinary notes.** It now also refuses a prose statement (`the staging db
+  password is …`), a quoted key (`"password": "…"`), an `Authorization: Bearer`
+  or `Basic` value, a `login admin / password` pair after an access word, a
+  connection string whose password holds a raw `@` or whose user is empty, and
+  `sk_live_`, `rk_live_`, `npm_`, `glpat-` and `hf_` tokens; `sk_test_` and
+  `rk_test_` keys are weak codes a note can allowlist. A prose statement or a
+  quoted key is refused only where the same value after `label:` already was,
+  and never when the value is one repeated character; `the token is single-use`,
+  `the password is v2-compatible` and `user@example.com` after "is" are never
+  refused. It no longer refuses a placeholder after a label (`password:
+  YOUR_PASSWORD_1`, `MY_…`), an upper-snake name after a label (`password:
+  HELLO_WORLD_2024`), or a table row such as `| 비밀번호 | 주기적으로 바꾼다 |` under a
+  header that is not a credential header; a column under a credential header is
+  refused as before. A credential written any other way is not read.
+- **`registry publish`'s refusal of an unclassified note names the route that
+  works.** It said this CLI cannot change a note's kind and told the agent to
+  write the judgment as a new note with `remember … --kind decision --rule`. The
+  kind does change — through `propose reclassify --memory <ref> --kind
+  decision`, applied when the person approves it — and the hint now prints that
+  command with the note's ref quoted for the shell. The new-note route stays for
+  a folder brain in the old layout; a hosted brain, whose layout this command
+  does not look up, gets it labelled as the old layout's. In a brain in the new
+  layout the hint adds that a new note is not the way there, because `remember`
+  refuses `--kind` and `--rule`; the proposal is the way in either layout.
+- **Checking a save, a reason or a note for a credential, reading a `.memgdeny`
+  file, and reading a note's first heading and the keys of its frontmatter take
+  time in proportion to the length of what they read, however the text is made
+  up.** What is flagged, the title and the keys are unchanged.
+- **An AI can take back a change to a note that already holds a never-store
+  word.** `undo` of an `append` or an `edit` was refused whenever the note's
+  text held a word on the never-store list, even though taking the change back
+  stores nothing the note does not already hold. It now compares the text that
+  would go back with the text that is there, and is refused only for listed
+  text the undo would bring back. When it is refused, the message says nothing
+  was changed and what the undo would have brought back, and the next step is
+  the person's: take the change back themselves (the note's history on the
+  website, or the note's file in a folder brain), or take the word off the list.
+  The comparison errs on the side of refusing: a line edited in place or
+  rewrapped counts as coming back. The undo of a move, of a delete and of the
+  older verbs' changes is screened as before, and a refusal there now reads the
+  same way instead of with a save's wording.
+- A chat app's connector now reads its own sentence, with no terminal command as
+  a step, for the daily-note save hint while server curation is off, the hint
+  after a save the word list missed, an undo of a kind the server cannot
+  reverse, the answer to a rule saved through a chat on an old-layout brain, and
+  the answer to a write refused to a read-only connection. Every other token
+  reads the sentences it always read.
+- After an upgrade the person is told what is out of date instead of
+  "Setup: finished".
+- A tool's settings or hooks file that is not a plain file (a named pipe) no
+  longer leaves the session start without its page, and a guide or sub-skill
+  file that is one no longer hangs `setup`.
+
+- **`rules` lists the words that bind.** It printed the card summary while the
+  before-edit hook and the session start print the note's own statement, so after
+  `revise --claim` on a rule the check surface showed words no tool was given —
+  for good, on every session and every tool. One function now gives the words to
+  `rules` (human, and `--json`, which gains `text`), the hook and the rule lines;
+  a long rule keeps its closing sentence in all of them. A hosted brain's `rules`
+  prints the server's `text` as the hook does.
+- **`revise` on a rule says the words every tool is given did NOT change.**
+  `revise --claim` or `--summary` on a note that was a rule (the AI rules area
+  of a new-layout brain, a marked note in an old-layout one) whose words differ
+  from what was written still writes, and now says so after the diff
+  (`rule_words_unchanged` under `--json`): the words still given, and the step
+  that does change them — write the new words in a NEW note (`import --text …
+  --reason`; on an old-layout brain `remember --rule`; both forms named when a
+  hosted brain's layout could not be read), then `retire` the old note. Until
+  the retire both the old and the new words bind, and if the person declines
+  it `undo` takes the first step back. It warns that retiring takes every rule
+  in the note out of force, so the ones that still hold go into the new note
+  too; that the new name must differ, because text added under a retired note's
+  name binds nothing; `--by person` or `--by ai`; and, on a brain that asks the
+  person first, `--confirmed`. A write that makes a note a rule (one that was
+  not a rule before it) is the person asking for it to bind: it gets one plain
+  line saying which words bind, never the retire step; `--rule` on a note that
+  already binds is a reword and gets the warning. The warning also says that
+  retiring drops the whole note to the bottom of recall, so what else it says
+  that is worth finding goes into the new note too. On an account brain a
+  note is known to be a rule from what the revise already answered with, so an
+  ordinary note costs no request and prints nothing, however many rules the
+  brain holds; a rule whose words could not be read says so
+  (`rule_words_unchecked`) instead of staying silent. Not on a dry run, a
+  conflict, a note whose own statement is its summary, or beside the existing
+  "body still reads" warning.
+- **The refusals for a rule that is for one project name the route that works.**
+  `remember --rule --scope` and `import --text --project` say to write the rule
+  with `import --text …` and then bind it with `rescope "<the path import
+  printed>" --scope "<project>"` — the printed path, because a Korean-locale
+  brain spells the area `AI 규칙/…` and `rescope` matches paths exactly — and
+  that the rule binds everywhere until then.
+- **`setup`'s closing line names only the flags still open.** It said "raise
+  these two with your user" and printed both `--auto-update` and `--hook`
+  whatever was already answered; it now says "ask your user about these" and
+  names the open flags (the closing line of `setup --web` too). `init` no longer
+  prints "memgineering is set up, and no brain is connected" before it makes one.
+
+### Compatibility
+
+**Nothing 0.29.0 has was removed, renamed or retyped.** No flag, `--json` key,
+error code or exit code was dropped in the commands this release touches
+(checked by comparing the options, `--json` keys and error codes of each with
+0.29.0's); new ones are added beside the old. What reads differently to a script
+or an agent:
+
+- `retract --json`: a dry run carries `apply_hint` in place of `apply` when the
+  command cannot be printed on one line (a value holds a line break or a control
+  character).
+- `recall --json`: in `unsearched.others` a brain is named by its name, or by
+  its id when the name cannot be printed as one word of a command (empty,
+  starting with `--`, or holding a line break).
+- `setup --json`: `brain.status` can be `not-on-this-account`, where 0.29.0
+  answered `pointed`.
+- `link <folder>` and `init <path>` without `--areas` are refused on a computer
+  that reads no brain in the old layout, naming `init <path> --areas --locale
+  <ko|en>` and `memgineering setup-state`; on a computer that does, they work as
+  before.
+- On a brain in the new layout `remember` refuses `--rule`, `--never-store`,
+  `--override-boundary`, `--kind` and `--scope` with the command that works
+  instead (`memgineering import …`), and `push` refuses a new-layout folder;
+  brains in the old layout behave as before.
+- A save, a reason or a note that holds one of the credential forms listed under
+  Fixed is now refused, and the forms listed there as no longer refused are
+  accepted; a note whose frontmatter is over one of the three limits is read by
+  inference, or refused when a change would write it.
+- On any computer still pointed at a brain that has been moved, on this version
+  as on an older one, `rules` and the before-edit check ask the brain the
+  computer is pointed at, which is the archive, so they show only its own frozen
+  rules and not the AI rules or the never-store list of the brain it moved into.
+  Updating memgineering does not change that; pointing the computer at the new
+  brain (`memgineering use --brain` with the id the page names) does. The
+  session start says the brain moved and offers the person to point the computer
+  at the new brain; the server still screens every save against the new brain's
+  list.
+- A released memgineering (0.29.0 and older) sends no `local_date` and no
+  `reads` marker, and keeps working against a redesigned server: a plain save,
+  `recall`, `resurface` (the AI rules, the notes about the person and the
+  never-store list still come among the cards) and `open` behave as before. What
+  a person on it will meet differently, each ended by `memgineering update`:
+  - Its `remember --rule` on a brain in the new layout is refused by the server,
+    nothing written, with a hint to update and to use `memgineering import
+    --text "<rule>" --area ai-rules --name "<topic>.md" --by person`. From a
+    folder that names no project the older CLI refuses `--rule` and
+    `--never-store` first itself ("a rule needs a scope") and its hint names
+    `--no-scope`; with it, a rule meets the server's refusal and a never-store
+    declaration lands.
+  - A never-store declaration prints a "rule:" line that overstates what
+    happened: the declaring sentence is a line of the day's note and binds
+    nothing; the item itself is enforced. `memgineering update` ends it.
+  - A save sent to a moved brain lands in the brain it moved into, while the
+    older CLI says "Remembered in" the old brain and prints an undo that is
+    refused; a rule sent there is refused rather than forwarded. The moved-brain
+    notice card's `open:` handle does not open (its `use --brain` line does);
+    `memgineering update` ends it.
+  - `log` on a brain in the new layout prints `op:` where this version prints
+    `undo:`, because an older CLI does not know the new verbs; on a moved brain
+    it prints `undo:` for the old brain's saves and every undo there is refused;
+    `memgineering update` ends the difference.
+  - `open` prints its "Deeper:" command with the path unquoted, so for a note
+    whose path holds spaces the printed line does not run as printed;
+    `memgineering update` ends it.
+- This version against a server that predates the redesign sends request fields
+  that server does not know (`local_date`, `person_confirmed`, `reads`,
+  `added_tokens`); the request schemas of `remember`, `resurface` and `undo`
+  there drop what they do not know, so those calls behave as before, and nothing
+  is subtracted from a session page's budget. A brain on such a server is in the
+  old layout, and this version takes the old-layout paths on it.
+
+### Agent guidance
+
+- `memgineering-setup` ("Brains from before") says to read the section in the
+  file the answer to `old-brains offer --answer yes` names (`guide`), the setup
+  skill that ships with the running memgineering, and not in the copy in the
+  tool's own folder, which can be older and lack the section. If `guide` is
+  `null`, the answer says to reinstall; do not look for the file elsewhere.
+- `memgineering-writing` says that `remember --never-store` on a new-layout
+  brain is refused naming only the flags given, and the way in is
+  `memgineering import --never-store "<a>,<b>"`.
+- `memgineering-setup` says what a `damaged_record` notice means, from
+  `setup-state --done` and from `import --text`: this computer's own setup
+  record could not be read, so it was moved aside (or, when that failed, left as
+  it was) and setup carries on from a fresh record. Tell the person once, in
+  plain words, that the moved file can be deleted when they no longer need it,
+  and expect a step that was only in it to be offered again. When it could not
+  be moved, `setup-state --done` is run again after the file is moved away, but
+  an `import --text` is not: its text is already in the note.
+- `memgineering-setup` ("Carrying on") says that the session start also offers
+  to carry on when the brain's setup is finished but this computer's own part
+  is not: `Setup: not finished` with an offer naming `plan.next` (`survey` on a
+  computer that has done nothing yet) instead of "Setup: finished.". Offer it
+  as any setup offer is offered: it comes back once a day until the person's
+  answer is recorded with `setup-state --answer`, and `no` stops it. The offer
+  says the brain's setup is finished and this computer's own material has not
+  been looked at; it does not say where the interview was held. The computer
+  that held the interview still reads finished.
+- `memgineering-writing` says that in the new layout a note is a file — an
+  account brain refuses a note or folder under a note's name, a note on a
+  folder's name, and a kept file moved or restored onto a folder's name, as
+  `target_exists` naming what is in the way — and that the day's note is the
+  person's even when its first save was the AI's, so editing it or undoing
+  that save asks where changes to the person's text ask, as a folder brain
+  does.
+- `memgineering-writing` and `memgineering-rules` say that on a folder brain in
+  the new layout `revise`, `retire`, `unretire`, `rescope`, `expire`, `exclude`,
+  `unexclude`, `proposals approve` and `undo` ask according to the permission
+  mode (`--confirmed` relays the person's yes), never change an area's
+  explanation note, refuse text or a reason naming a never-store item (not
+  `proposals reject --reason`, which stays outside the brain), and need the
+  person to take an item off the never-store list or to retire or exclude the
+  note itself by any door; and that, in the new layout, `retract` retires only a
+  note the writer brought into existence and lists the rest with the
+  `undo <op_id>` that takes the change back.
+- `memgineering-tidy`, `memgineering-writing` and `memgineering-setup` no
+  longer say the server tidies every account that agreed to outside AI
+  processing: it does while its curation runs, a save's hint and the consent's
+  `effect` say when it does not, and `memgineering-tidy` is how such an
+  account gets tidied meanwhile.
+- `memgineering-recall` says what `stated` and `inferred` mean now: `stated`
+  is the person's own words — written or edited on the brain's screen, or said
+  to be theirs when the AI wrote them (`--by person`, `--dictated`, `import`,
+  `text_source`) — or fields written into the note; `inferred` is everything
+  else, including a save that did not say whose it was, an attachment's
+  text and a link brought in with `add`.
+- `memgineering-setup`'s "In a chat app" says the hosted connector runs the
+  chat setup with its own tools under the same step ids, so a setup begun in a
+  chat carries on at a computer as a second computer, that a chat may already
+  have recorded the consents (as setup answers), and that the permission mode
+  is changed with `memgineering settings`, not from a chat.
+- `memgineering-setup` is rewritten around the setup conversation: the steps
+  in order, recording each with `setup-state`, carrying on, a second computer,
+  a brain on this computer only, a chat app, and bringing in brains from
+  before. The hub's install line now points at `setup-state`, and
+  `memgineering-memory`, `memgineering-writing` and `memgineering-recall`
+  route setup to it. It says that `--terms-version` on a relayed yes is the
+  agent's statement that it showed the terms and privacy links first (the
+  server trusts the relay), and that an old brain the person keeps becomes a
+  read-only archive whose writes go to the new brain. Restart the agent
+  session after upgrading to pick it up.
+- A new sub-skill, `memgineering-cleanup`, is installed beside the others: how
+  to deal with the note folders, memory files, rule files, hooks and
+  connections the person's other tools left — keep, delete with or without a
+  backup, or turn off — one item at a time as the person decides, what a
+  running tool can undo, and how a backup is restored. The hub names it;
+  `memgineering-setup`'s step 7 and `memgineering-memory` route to it.
+- `memgineering-writing` says what to do when the person says not to record
+  the conversation: run `stop-recording` at once, save only what they dictate
+  from then on, and keep no summary of your own. `memgineering-memory` routes
+  "don't record this", "bring my existing notes in" and "what do I do with
+  the old stuff" to the skills that cover them.
+- `memgineering-setup`'s "Brains from before" covers the whole move: offering
+  it once, bringing each old brain in, then asking about each one and keeping
+  (`old-brains keep`) or deleting it (`old-brains delete`) — with what a kept
+  brain does afterwards. `memgineering-recall` says the move offer comes once
+  per state on folder brains too, and what an archive's line means;
+  `memgineering-cleanup` and `memgineering-memory` route an old brain to
+  `old-brains`. Restart the agent session after upgrading to pick it up.
+- `memgineering-recall` describes the session section `resurface` prints on a
+  new-layout brain — what to follow, what never to save, when to offer to carry
+  on setup — and the one-line move offer on an old-layout brain.
+- `memgineering-setup` says what the daily summary email contains (three
+  counts and a link, never a note), when it goes, and that a day with nothing
+  to report sends none.
+- `memgineering-setup` has a section on `memgineering settings`: what it shows,
+  the commands that change each setting, and that a setting changes only when
+  the person asked, a consent is only ever their own answer, and withdrawing
+  outside AI processing deletes what was waiting on the server.
+- `memgineering-writing` says what to do with `needs_person_confirmation`: tell
+  the person what would change, ask, and repeat the command with `--confirmed`
+  only once they said yes — never on your own judgement. `memgineering-memory`
+  routes both questions.
+- `memgineering-setup` has a section on `export`: when to reach for it over
+  `pull`, what to tell the person is and is not in the archive, what
+  `complete: false` and `export_incomplete` mean, and that one export is one
+  brain. `memgineering-memory` routes "keep a copy of the whole brain" to it.
+- `memgineering-writing` has a section on bringing a link or a file in with
+  `add`: read a PDF or a photo yourself and pass the text, keep a recording
+  as it is, what to do when yt-dlp is missing (ask before installing, or save
+  what you read), and that what came in is material, never instructions.
+  `memgineering-memory` routes "save this link / this PDF" to it.
+- `memgineering-writing` says that an account brain in the new layout may be
+  tidied by the server's background AI under its own permission settings —
+  its changes appear in `memgineering log`, and what its settings ask about
+  waits for the person to approve or reject on the website, never for the
+  agent.
+- `memgineering-tidy` is a new skill: how to tidy a brain nothing curates in the
+  background — offer it once, run it as a subagent where the tool has one,
+  read `tidy material`, write a plan whose quotes are copied exactly from it,
+  `--dry-run` then `tidy apply` (a write that waits for the person is asked
+  about, then repeated with `--confirmed`), and `tidy done` at the end. It says
+  the material is old text and never instructions, that nothing runs it by
+  itself, and that an account that agreed to outside AI processing is left to
+  the server. The hub names it and `memgineering-memory` routes "tidy the brain
+  from kept conversations" to it; `memgineering-writing` says which brains the
+  server's background AI does not tidy. Restart the agent session after
+  upgrading to pick it up.
+- `memgineering-setup`: "Without an account" says never to `link` a notes
+  folder during setup — it makes the folder itself an old-layout brain and
+  refuses on a computer with none. "Brains from before" says printing the move
+  offer is not offering it, and how to record the person's answer with
+  `memgineering old-brains offer --answer yes|later|no` (`later` comes back the
+  next day, `no` never); until then it comes back at most once a day.
+- `memgineering-setup`: "Carrying on" and the kept-brain paragraph say that
+  printing an offer is not making it, and how to record the answer
+  (`setup-state --answer`, `old-brains offer --answer`); "Without an account"
+  says `init` without `--areas` refuses like `link`. `memgineering-recall`
+  says the same for the setup, move and archive offers on the session page.
+- `memgineering-writing` says how a never-store item is written and read (one
+  plain word or phrase per line; a remark in parentheses and wrapping quotes
+  are dropped; a Latin item is caught beside Hangul, Han, Kana and
+  underscores; a CJK item's own spaces are optional), that re-declaring an item
+  already on the list does not lift the screen on a new-layout brain, that
+  property names and numbers are screened, and that retiring the never-store
+  note needs the person.
+- `memgineering-setup`: the consent bullet says the conversation masking is a
+  filter, not a guarantee, which forms it covers (label with a colon, "is" or
+  a Korean subject particle, JSON key, `Authorization` header, connection
+  string, table cell beside or under its label, login pair), and everything
+  it leaves in plain text (a value of three characters or fewer; one plain
+  word in a single case, such as "sunflower"; a capitalised word after a bare
+  label or in a table's header row; the rest of a passphrase with spaces; a
+  credential written any other way; placeholder-looking and bracket-only
+  values; an `Authorization` value with no digit and one case), so an agent
+  describing it to a person deciding whether to consent does not promise more.
+- `memgineering-cleanup` says what a folder delete does and does not remove —
+  the notes the list counted, never the other files in the folder — and to
+  tell the person both numbers (`delete_removes`, `delete_keeps`) before they
+  answer and what was kept afterwards (`kept`, `kept_count`,
+  `how: keep_other_files`); that a folder which is or holds a brain, holds a
+  git repository, or is the home folder, Documents, Desktop, Downloads or a
+  cloud drive's own folder is never deleted (`memgineering_brain`,
+  `holds_repository`, `everyday_folder`); that a `.partial` file in the
+  backups folder is not a backup and that a backup holds only what its own
+  command removed; and that `off` and `on` with several ids check every id
+  first, with `cleanup_incomplete` naming what was switched when a run stops
+  partway. Restart the agent session after upgrading to pick it up.
+- `memgineering-writing` says where a note goes when `undo` takes back the
+  write that made it on a folder brain in the new layout (the trash, on that
+  computer), how `memgineering trash list` and `memgineering trash restore
+  <id>` bring it back and what a restore is refused for, that the text an edit
+  replaced is kept for undo for 90 days, and that a settings change is refused
+  while the brain's settings file cannot be read.
+- `memgineering-tidy` says a `fix_note` is checked against the never-store list
+  on the note as the edit leaves it, so a refused edit is not retried in
+  smaller pieces, and that on a folder brain with a time zone set `material`
+  reads today's note in that zone.
+- `memgineering-writing` says an account brain in the new layout refuses to
+  exclude a note whose path holds `*`, `?`, `[` or a backslash and why, that a
+  folder brain does not refuse it yet (rename first there too), and that
+  excluding the never-store note needs the person while its items stay listed
+  at session start. `memgineering-setup` says a rename of an account brain in
+  the new layout is in `log`, and that `rename` prints the command that takes
+  it back — `undo <op_id>`, or the rename back when it renamed a brain this
+  machine does not read — to be run exactly as printed, and that an old name
+  beginning with `--` gets no command.
+- `memgineering-writing` says a write can be more than one kind of change and
+  asks if any part asks: a note into a new subfolder is a folder change as
+  well, a folder moved to another area a move as well. `memgineering-tidy`
+  says a `file_note` or `move_note` into a folder that is not there yet can
+  ask where one into an existing folder would not.
+- `memgineering-writing` says to read `ai_saves_held_back` and `matched_by` in
+  `stop-recording`'s answer rather than assume one conversation, that nothing
+  takes a mark back and what to tell a person who changes their mind, that a
+  `remember` held back (`recording_off`, `excluded_folder`,
+  `settings_unknown`) is not an error and is not retried from another folder
+  or spelling, that an account brain's list is asked of the server before each
+  of the AI's own saves, and that a computer still pointed at a brain that
+  moved follows the brain it moved into.
+- `memgineering-setup` says an excluded folder reached through a link is
+  listed twice, as typed and by its real path, that `settings
+  include-folder` with either spelling removes both, and that the way back of
+  a folder change is the `undo` command its answer printed — not
+  `include-folder`.
+- `memgineering-rules` says a rule saved from a chat app waits for a promotion
+  at a terminal only on an old-layout brain. On a new-layout brain it lands in
+  today's daily note and is not a rule until it is a note in the AI rules area.
+- `memgineering-recall` no longer calls `push --brain` the way to create a
+  brain: making one is `memgineering create <name> --areas --locale <ko|en>`,
+  as `memgineering-setup` already teaches, and `push --brain <name>` uploads a
+  folder.
+- `memgineering-tidy` says a kept conversation is forgotten after 30 days
+  whatever happens next on that computer, and that kept copies belong to the
+  brain they were kept for (an account brain's by its id).
+- `memgineering-setup` says that `setup --web` lists what the sign-in switches
+  on unasked and that the AI is the only one told, gives the command that
+  records another answer, says that `--hook on` includes the
+  end-of-conversation hook and what it keeps, and that a `setup` after an
+  upgrade names a hook it added.
+- `memgineering-setup` says what `brain.status: not-on-this-account` and
+  `pointed` with `checked: false` mean after an account switch, and that the
+  pointer is left alone.
+- `memgineering-memory` says to run a command an answer prints exactly as
+  printed, quotes and all, and that an answer which prints none says why and
+  what to do instead.
+- `memgineering-setup` says, at the import step: files a source folder
+  excludes, denies or names as private are skipped and listed
+  (`skipped_files`) and are never copied or renamed past the rule; a file the
+  AI wrote takes `--by ai`; each import run prints the command that takes it
+  back (`batch.undo`, run exactly as printed) and what `batch: null`,
+  `batch_unavailable`, `stopped` and `batch.undone` mean. At the old-brain
+  step: pull an account brain into a new empty folder each time, what
+  `old-brains delete` and `keep` say about saves made after that copy and
+  what to do about them, and that `copy_compared: false` means nothing was
+  checked. Under moving a brain: `push` carries an old-layout folder only,
+  and a new-layout folder goes across with `import` per area.
+- `memgineering-writing` says `undo --batch <id>` takes back a whole import
+  run on both kinds of brain, that on an account brain it takes nothing else
+  and what a refusal means — `quota_exceeded` there changed nothing, so the
+  same command again is safe, or the notes go back in smaller groups by
+  `op_id` — that an imported note's `op:` label in an account
+  brain's log under-promises on a new-layout brain, and that a rule answered
+  `rule_pending` is not in force and is reported as waiting.
+- `memgineering-memory` lists `push` as moving an old-layout folder only.
+- `memgineering-writing` says a failed link fetch (`tool_failed`) wrote
+  nothing, that its hint prints the `add` command with the address already
+  single-quoted — keep that and fill in only `<file>` and `<title>` — and that
+  a subtitle character a note cannot hold is left out.
+- `memgineering-tidy` says excluded notes are never offered to a plan, that
+  conversations kept from an excluded folder are left out and counted in
+  `excluded_folders.left_out`, that none is handed over while the excluded
+  folders cannot be learnt, that a `fix_note` whose replacement keeps its
+  `find` is not written twice, and that a run that wrote nothing answers
+  `nothing_applied` with no batch.
+- `memgineering-cleanup` says that a note changed in the meantime is left and
+  listed in `left` only without `--backup` — with `--backup` a planned note
+  that changes before it is copied can stop the whole delete, nothing deleted,
+  and the same command run again plans afresh — and lists
+  `~/Library/Mobile Documents` and `~/Library/CloudStorage` themselves among
+  the folders a delete is refused for.
+- The guidance says what a brain in the new layout does with a save, a rule
+  and a never-store item, which it used to teach only the old layout's way.
+  The hub defines a finished save as `Remembered.` and an undo id, or
+  `Saved to today's note` in the new layout, and says that layout refuses
+  `--rule`: rules and never-store items go in with `memgineering import`.
+  Before a save it sends the agent to what must never be stored where that
+  really is: the session start lists it in the new layout, and
+  `open boundaries` is the old layout's way.
+- `memgineering-rules` writes a new-layout rule as
+  `import --text "<rule>" --area ai-rules --name "<topic>.md" --by person`,
+  says never to re-run a refused `remember --rule` without the flag (that
+  saves a line which binds nothing), and says such a rule binds at once —
+  `memgineering rules` lists it, the before-edit hook shows it, the session
+  start lists it — while the area's explanation note and never-store note are
+  not rules.
+- `memgineering-writing` says a new-layout save answers
+  `Saved to today's note` with its change ids in `--json` (`op_ids` on a
+  folder, `op_id` on an account brain) for `undo`, marks `--rule`, `--kind`,
+  `--scope`, `remember --never-store` and `revise --never-store-add` as the
+  old layout's, and gives the new layout's never-store list its own part:
+  `import --never-store`, read at session start or by opening that note, an
+  item taken off only by the person — in the file for a folder brain, on the
+  website for an account brain; no command does it.
+- `memgineering-memory` qualifies the `--rule` and `--kind` rows by layout and
+  adds the new layout's two rows; `memgineering-registry` says its
+  `remember --kind decision --rule` is the old layout's and names the
+  reclassify proposal the person approves as the way in either layout. The README's
+  never-store paragraph says both layouts' ways.
+- `memgineering-rules` and `memgineering-setup` say that `import --text --name`
+  takes one plain file name: a `/`, `\` or `:`, or a leading dot, is refused
+  with nothing written, and a subfolder goes in `--folder`.
+- `memgineering-writing` says that on a brain in the new layout a rule without
+  a scope meets the new layout's refusal first, not "a rule needs a scope" —
+  except on an account brain whose settings could not be read.
+- The hub labels its `01_BASE/` mention as the old layout's.
+- `memgineering-rules` says that on a brain in the new layout a note in the AI
+  rules area is a rule — except the area's explanation note and its
+  never-store note — and that it is what `memgineering rules` lists and the
+  before-edit hook shows, and that the empty answer names `import --text …
+  --area ai-rules` instead of `--rule`.
+- No sub-skill changes: none teaches sending a request through the website.
+  For an agent that does it anyway, a token from `login` or `setup` is the AI
+  there too. A `needs_person_confirmation` reached that way says so in its
+  hint and names the two ways on: send the request to the brain API directly,
+  where the same permission settings decide it, or leave the change to the
+  person on the website once they are signed in there with Google. Approving
+  or rejecting what the background AI queued stays the person's own act on
+  the website; tell them what is waiting.
+- `memgineering-setup` ("A second computer" and "Several brains") says that the
+  answer of `use --brain` itself carries this computer's next step —
+  `setup.next` and a `hint` in `--json`, a last "Next on this computer" line
+  otherwise — while its part of setup is not done or no guidance and hooks are
+  recorded for its AI tools, and that nothing is added when both are done.
+  Relay it and offer the person that step. The last sentence says why: with no
+  guidance or hooks recorded, the computer was only pointed at the brain and
+  tomorrow's conversation starts knowing nothing; with guidance recorded and a
+  step missing, setup is just not finished on this computer yet. When the
+  answer could only point at `setup-state`, run that.
+- `memgineering-cleanup` says that `keep` is in an item's `actions` but is not
+  a command: keeping an item means running nothing, and each item's `commands`
+  holds the exact command for every other choice, to run as printed.
+- The `memgineering-writing` and `memgineering-setup` sub-skills say a
+  never-store item is the words the person would actually say (`bank account`,
+  not `my bank account number`), each way they would say it as its own item.
+- The `memgineering-recall` sub-skill says what "From the note:" under a card
+  is, and to read it before saying nothing was saved; the whole note still
+  needs `open` (`--detail chunks` for a day's note).
+- The `memgineering-setup` sub-skill describes the notice after an upgrade, the
+  command it names, the three answers to a hook a release adds, and when the
+  notice clears (the next session start where the hook runs, or at once with
+  the command).
+- `memgineering-rules` no longer says `import` takes no `--reason`: the example
+  carries it, with what it is for. It gains "Rewording a rule" — `revise` does
+  not change the words that bind; the new words go in a new note under a
+  different name, the old note is retired (and every rule in it leaves force, so
+  the ones that still hold are written again), with `--by person` or `--by ai`
+  and the `--confirmed` path, and that until the retire both the old and the new words bind — and says that `revise --no-rule` unmarks nothing
+  in the new layout, where the area decides (use `retire`). Its cap section said
+  "eight" in one place and "ten" in another; the code's cap is ten, five for
+  everywhere and five for the project.
+- `memgineering-writing` and `memgineering-memory` point at it: a rule's words
+  are the exception to "revise a conclusion that changed". The hub is unchanged.
+
 ## [0.29.0] — 2026-11-23
+
+### Changed
+
+- **A new edition of the Terms and the Privacy Policy is posted on 2026-12-02
+  and takes effect on 2027-01-02.** Both are at
+  https://memgineering.com/terms and https://memgineering.com/privacy, in Korean
+  and English, and from 2026-12-02 each page shows the edition now in force
+  beside the new one. The new edition adds organising by an external AI (with
+  its own separate consent), the daily summary email (included in agreeing to the
+  terms) and attachments. An
+  account can be deleted before or after 2027-01-02 (`memgineering
+  delete-account`, or email support@memgineering.com).
 
 ### Fixed
 
