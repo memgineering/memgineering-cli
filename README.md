@@ -29,6 +29,35 @@ of the same package, and carries its own copy of the command):
 The package's README says what the plugin does and what Codex asks you to
 review first.
 
+## What happens to a conversation
+
+The end-of-conversation hook is on where the plugin is installed
+(on Codex, once you trust its hooks), and where `memgineering setup` has added
+it to Claude Code or Codex: at a terminal
+`setup` asks a hook question, and when an AI agent runs it or `setup --web`
+runs with nobody to ask, the hook is on unless the answer is `--hook off`, and
+`setup` says so. When a conversation ends, the hook reduces it to what you said
+and the answer each turn ended with, with secrets masked. In a folder brain,
+and in an account brain whose account has not agreed to processing by an
+outside AI, that text stays on your computer for 30 days by default and is
+never searched. Only when the brain is an account brain in the new layout and
+the account has separately agreed to outside AI processing (no answer counts
+as no) is the text sent to the hosted brain; if the agreement cannot be
+checked or sending fails, it stays on your computer. On the hosted brain it is
+kept for organising only, never shown by recall or at session start, and
+deleted after 30 days. It may be organised by an outside AI service only while
+the server's organising is running; where it is not, the text is deleted
+without being processed. Nothing is kept for a folder you excluded, for a
+conversation in which you told your AI "don't record this", or for a brain
+still in the old layout.
+
+To switch it off: `memgineering settings exclude-folder <path>` for a folder,
+or `memgineering settings consent outside-ai withdraw` to take the agreement
+back. To remove the hook itself, remove each copy: uninstalling the plugin
+removes the plugin's and leaves `setup`'s, and
+`memgineering setup --agent --no-login --hook off` removes the hooks `setup`
+added and leaves the plugin's.
+
 ## What this repository holds
 
 Each package folder is the npm tarball of that version, unpacked, byte for
