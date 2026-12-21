@@ -1,0 +1,153 @@
+#!/bin/sh
+# memgineering-plugin-launcher   <- the marker: another launcher's walk skips any candidate whose first lines (or whose folder, via .memgineering-launcher) carry it
+#
+# The command the plugin carries (bin/memgineering). Rule A1: a runnable `memgineering` on PATH wins; the copy inside this plugin
+# runs only when the PATH has none. Every environment that starts it (a hook's process, the agent's shell) applies the rule to ITS OWN
+# PATH, at every call.
+#
+# Exit codes of its own (the command's own are 1, 2, 10, 11, 20, 30-32, 34-36, 40, 50 and pass through unchanged):
+#   66  the plugin's own files are damaged
+#   69  no usable Node.js (none on PATH, or one that cannot start, or one older than 20: runtime/start.cjs says so)
+#   70  the copy inside the plugin started and then failed (runtime/start.cjs: its import threw)
+#   71  this launcher found itself again through an unmarked wrapper on PATH (ancestry check)
+#   72  this launcher was entered more than 8 times in one chain (depth counter)
+#
+# A launcher is never run from a launcher: a PATH candidate that is a launcher (a .memgineering-launcher file beside it, or the marker in its
+# first five lines) is READ, never run, and skipped. The one loop left is an UNMARKED wrapper that calls a launcher. Two guards bound it, and between
+# them they stop the loops they recognise; a loop that neither recognises is not stopped:
+#   (a) ancestry, ANCHORED: an ancestor counts only when its command line STARTS with this launcher's path, or with an interpreter word ending
+#       in `sh` followed by it. A shell whose -c string merely MENTIONS the path does not. Read just before a candidate that is not a launcher
+#       runs, hop by hop from $PPID up to a fixed number of hops, ending at PID 1, at every depth. It reads the process table with the
+#       system's own program when that file is executable, and with the PATH's otherwise, so the caller's PATH does not decide whether it works.
+#       Stops a loop only when an ancestor counts by the rule above and lies within that hop limit. Needs the process table: where it
+#       cannot be read nothing refuses and nothing is printed.
+#   (b) a depth counter, MEMGINEERING_LAUNCHER_DEPTH, read and written only by launchers, refusing at the ninth entry (72). Needs no process table.
+#       Stops a loop that keeps the environment.
+#   Not stopped: a loop that neither guard recognises.
+#
+# Side channel: MEMGINEERING_LAUNCHER_NOTE names a file the CALLER made; the launcher writes its choice there AFTER the call (copy=path|carried|loop|none, path=, rc=)
+# and removes the variable from every environment it hands on. It never runs a copy to learn anything.
+note="${MEMGINEERING_LAUNCHER_NOTE:-}"
+unset MEMGINEERING_LAUNCHER_NOTE
+depth=${MEMGINEERING_LAUNCHER_DEPTH:-0}
+case "$depth" in '' | *[!0-9]*) depth=0 ;; esac
+depth=$((depth + 1))
+export MEMGINEERING_LAUNCHER_DEPTH=$depth
+put_note() { [ -n "$note" ] && printf '%s\n' "$@" > "$note" 2> /dev/null; return 0; }
+resolve() { # resolve symlinks of $1 to a path
+  r=$1
+  while [ -L "$r" ]; do
+    l=$(readlink "$r") || break
+    case "$l" in /*) r=$l ;; *) r=$(dirname "$r")/$l ;; esac
+  done
+  printf '%s' "$r"
+}
+raw0=$0
+self=$(resolve "$0")
+dir=$(CDPATH= cd -P -- "$(dirname -- "$self")" 2> /dev/null && pwd -P) || dir=
+root=$(CDPATH= cd -P -- "$dir/.." 2> /dev/null && pwd -P) || root=
+if [ -n "$dir" ]; then self="$dir/$(basename -- "$self")"; fi
+if [ "$depth" -gt 8 ]; then
+  echo "memgineering's launcher was entered more than 8 times in one chain (a wrapper on PATH calls it again and again). Remove or repair the file named memgineering that does this, then run the command again." >&2
+  put_note "copy=loop" "rc=72"
+  exit 72
+fi
+if [ -z "$root" ] || [ ! -r "$root/runtime/start.cjs" ] || [ ! -r "$root/runtime/dist/index.js" ] || [ ! -r "$root/runtime/package.json" ]; then
+  echo "memgineering's plugin files are damaged or incomplete (the plugin folder is missing its program). Reinstall the plugin in this tool, then start a new session." >&2
+  put_note "copy=none" "rc=66"
+  exit 66
+fi
+is_launcher() { # a file that carries the marker, or sits beside the marker file
+  c=$(resolve "$1")
+  [ -f "$(dirname "$c")/.memgineering-launcher" ] && return 0
+  head -n 5 "$c" 2> /dev/null | grep -q 'memgineering-plugin-launcher' && return 0
+  return 1
+}
+ps_bin=/bin/ps
+[ -x "$ps_bin" ] || ps_bin=ps # the system's own program first: a caller's PATH must not decide whether the ancestry check works
+ancestor_is_self() { # $1 = how many hops to read. Is one of my ancestors this very launcher? Raw command line, whole line: no word splitting.
+  # Anything unreadable (no ps, denied, unparseable) answers "no" quietly: the depth counter above is the guard that does not need ps.
+  p=$PPID; n=0; max=$1
+  while [ "$n" -lt "$max" ] && [ -n "$p" ]; do
+    case "$p" in '' | *[!0-9]*) return 1 ;; esac
+    [ "$p" -gt 1 ] || return 1
+    line=$("$ps_bin" -ww -o ppid=,command= -p "$p" 2> /dev/null) || return 1
+    line=${line#"${line%%[![:space:]]*}"}
+    pp=${line%%[[:space:]]*}
+    cmd=${line#"$pp"}
+    case "$pp" in '' | *[!0-9]*) return 1 ;; esac
+    # the ancestor IS this launcher when its command line STARTS with the launcher's path, or with an interpreter word ending in sh followed by it.
+    # (A shell whose -c string merely MENTIONS the path is not the launcher: an agent calling the cache path by name inside `bash -c` must not be refused.)
+    cmd=${cmd#"${cmd%%[![:space:]]*}"}
+    first=${cmd%%[[:space:]]*}
+    rest=${cmd#"$first"}
+    rest=${rest#"${rest%%[![:space:]]*}"}
+    case "$cmd" in "$self"*) return 0 ;; esac
+    case "$first" in *sh) case "$rest" in "$self"*) return 0 ;; esac ;; esac
+    # the path as this launcher was INVOKED, when it is absolute (a symlinked plugin folder shows up in `ps` the way it was called)
+    case "$raw0" in
+      /*)
+        case "$cmd" in "$raw0"*) return 0 ;; esac
+        case "$first" in *sh) case "$rest" in "$raw0"*) return 0 ;; esac ;; esac ;;
+    esac
+    p=$pp; n=$((n + 1))
+  done
+  return 1
+}
+child=
+trap 'kill -TERM "$child" 2> /dev/null; exit 143' TERM HUP INT
+run_child() { # run "$@" as a child, stdin kept, and wait; a hook that is cut off takes the child with it
+  # A job started with & while job control is off gets /dev/null as its stdin BEFORE its own redirections are applied (POSIX), so
+  # `"$@" <&0 &` copies that /dev/null where bash 3.2 (macOS's /bin/sh) happens to copy the real input but dash (/bin/sh on Debian and Ubuntu)
+  # and ksh93 do not: the hook then received nothing. The real input is parked on fd 9 for the one command and given back with 0<&9; the
+  # group form `{ ...; } 9<&0` is not used because ksh93 runs it in a subshell, where `wait` cannot see the job. A stdin that is closed is /dev/null.
+  if (exec 9<&0) 2>&-; then
+    exec 9<&0
+    "$@" 0<&9 9<&- &
+    child=$!
+    exec 9<&-
+  else
+    "$@" < /dev/null &
+    child=$!
+  fi
+  wait "$child"
+  rc=$?
+  child=
+  return $rc
+}
+old_ifs=$IFS
+IFS=:
+for d in $PATH; do
+  IFS=$old_ifs # the list is already split; later code (ancestor_is_self, run_child) must see the ordinary IFS
+  [ -n "$d" ] || continue
+  c="$d/memgineering"
+  [ -f "$c" ] && [ -x "$c" ] || continue
+  [ "$c" -ef "$self" ] && continue
+  is_launcher "$c" && continue
+  # Before a non-launcher candidate runs: the chain's ancestry, hop by hop from $PPID, up to the fixed cap, stopping at PID 1. At depth 1 too: the counter alone
+  # cannot see a wrapper that clears the environment.
+  if ancestor_is_self 32; then
+    echo "memgineering found itself again: the file $c on PATH calls the plugin's own launcher. Remove or repair that file, then run the command again." >&2
+    put_note "copy=loop" "path=$c" "rc=71"
+    exit 71
+  fi
+  run_child "$c" "$@"
+  rc=$?
+  case "$rc" in 126 | 127) continue ;; esac
+  put_note "copy=path" "path=$c" "rc=$rc"
+  exit "$rc"
+done
+if ! command -v node > /dev/null 2>&1; then
+  echo "memgineering needs Node.js 20 or newer, and there is no node on this machine's PATH. Install Node.js 20 or newer (https://nodejs.org), then start a new session." >&2
+  put_note "copy=carried" "path=$root/bin/memgineering" "rc=69"
+  exit 69
+fi
+run_child node "$root/runtime/start.cjs" "$@"
+rc=$?
+case "$rc" in
+  126 | 127)
+    echo "memgineering needs Node.js 20 or newer, and the node on this machine's PATH did not start. Install or repair Node.js 20 or newer (https://nodejs.org), then start a new session." >&2
+    rc=69 ;;
+esac
+put_note "copy=carried" "path=$root/bin/memgineering" "rc=$rc"
+exit "$rc"

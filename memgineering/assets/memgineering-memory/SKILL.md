@@ -45,6 +45,8 @@ in the skill named beside it; open the one you need rather than all of them.
 | a brain has to move between this machine and the account           | `pull` · `push` (old layout only)                                      | `memgineering-setup`   |
 | keep a copy of the whole brain (a backup, or to leave)             | `export`                                                               | `memgineering-setup`   |
 | an old brain's notes are in the new one: keep it or delete it      | `old-brains keep` · `delete`                                           | `memgineering-setup`   |
+| where the account is signed in, or end one sign-in                 | `signins` · `signins end <id>`                                         | `memgineering-setup`   |
+| the person wants this terminal to read but never change            | `login --read-only` (a write then answers `read_only_sign_in`)         | `memgineering-setup`   |
 | a write was refused with `needs_person_confirmation`               | ask; same command, `--confirmed`                                       | `memgineering-writing` |
 | tidy the brain from kept conversations (nothing curates it)        | `tidy material`                                                        | `memgineering-tidy`    |
 | what an AI may do unasked, unrecorded folders, email, consent      | `settings`                                                             | `memgineering-setup`   |

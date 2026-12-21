@@ -46,6 +46,9 @@ the README because they involve the network and the user's install directory.
   * Installation only ever targets the version npm publishes as `latest`.
     The policy document is advisory and can never select a version.
 
+The copy of memgineering that travels inside the plugin does not check for or install updates at all: the plugin's host updates
+it. The licence notices of the third-party packages built into that copy are in `runtime/THIRD-PARTY-NOTICES.txt` of the plugin.
+
 Older versions are not disabled remotely, and nothing in this software will
 stop working locally because a newer release exists. Every published version
 remains installable from npm indefinitely. What a future release may withdraw

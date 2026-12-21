@@ -602,9 +602,36 @@ memgineering import --never-store "health, hospital, clinic, diagnosis, symptom,
 ```
 
 - Comma-separated items, added to the end of that note; an item already on
-  the list is not added twice. The answer names the note's path and the items
-  added. From then on a save touching any of them is refused, whatever the
-  permissions — tell the person.
+  the list (width, case and spacing do not make a new item) is not added twice.
+  The answer names the note's path and what the NOTE reads from what you sent:
+  `items` and `never_store.in_force` are the items now in force, as the note
+  spells them; `not_written` is what was left out because the note held it
+  already; `never_store.not_in_force` is what your lines did where they landed
+  (an item of one character blocks nothing). Tell the person only what the
+  answer names as in force: a save touching one of those is refused, whatever
+  the permissions. A server whose answer says nothing of what it read is told
+  so, and then nothing is claimed — run `memgineering resurface` to see the
+  items listed.
+- Pass what the person said, not a tidied list: a comma inside a bracketed
+  remark stays with its item, and an argument that begins with a list mark
+  (`- `) is read as a list line. An argument that holds nothing the note reads
+  as an item, or an item of one character, is refused whole and nothing is
+  written — ask the person for the whole word. An item the answer lists with
+  characters in front of the word (`- tax`, `# salary`, `1. salary`) is stopped
+  only by that exact text; the answer says how to stop the plain word.
+- The same note takes `memgineering import --text … --area ai-rules --name
+  "Never store.md" --by person|ai`: only list lines are items (a dash, a space,
+  then the words), and a text in which no line is read as an item is refused
+  with nothing written. If the note ends inside a code block, the refusal names
+  the mark and tells you to send the closing line first, with the same `--by`,
+  and to tell the person a closing line was added. An import into this note
+  never takes an item off the list on a folder brain (it is refused, the
+  person edits the note themselves); an undo or a restore still can, with the
+  person's `--confirmed`, and `revise` and a note-level edit keep their own
+  rules.
+  On an account brain, when a confirmed write does take items off the list, the
+  server's answer names them (`never_store.off_the_list`) and the CLI says they
+  are no longer on the list: tell the person which came off.
 - The way to choose the words is the same as below: nouns, nothing one
   character long, generous — and the words the person would actually say
   (`bank account`, not `my bank account number`), each way they would say it as
@@ -614,6 +641,13 @@ memgineering import --never-store "health, hospital, clinic, diagnosis, symptom,
   whole note is `memgineering open "<its path>" --detail full`, the path the
   import answer and every refusal name (`AI rules/Never store.md` in a brain
   with English area names).
+- On an account brain that asks before every write, a write that would take
+  items off the list is refused first with the question that names them
+  (`only the person may take 2 items off the never-store list ("a", "b")`): put
+  exactly that to the person, and resend with `--confirmed` only on their yes.
+  The answer after it says which items are off the list
+  (`never_store.off_the_list`, `off_the_list_total`): tell the person which came
+  off. It says nothing about what a later save would meet.
 - Taking an item off is the person's, and no memgineering command does it:
   they delete its line from that note themselves — in the file, with any
   editor, for a brain in a folder; on the brain's website, for an account
@@ -725,13 +759,22 @@ the person whose brain this is already decided, so:
   and the names and values of properties (`salary: 85000` stores "salary").
   An undo is screened against the list as it stands when you undo, not as it
   stood when the change was made. Retiring the never-store note itself — or
-  undoing the unretire of it — takes every item off every session's briefing
-  at once, so it needs the person in every mode: ask them, then resend with
-  `person_confirmed: true` (`--confirmed` in the CLI). A retired never-store
-  note still has its items shown at session start.
+  undoing the unretire of it, or approving a proposal to retire it — is the
+  person's in every mode: ask them, then resend with `person_confirmed: true`
+  (`--confirmed` in the CLI). Retiring changes the note's status, not the list:
+  a retired never-store note still has its items shown at session start and
+  its items still hold saves.
 - There IS an exception flag, and it is not yours to reach for. It exists for
   the user saying "no, keep this one". If they did not say that in this
   conversation, the answer is to leave the fact out.
+
+**`read_only_sign_in` is not a boundary and not a conflict: this terminal was
+signed in with `login --read-only`, so every change to the account's hosted
+brains is refused and nothing was written.** Tell the person once what you would
+have recorded, then stop; reading carries on as normal. Do not retry, do not try
+another route or verb, and do not run `logout` or `login` yourself — a writing
+sign-in is the person's to approve. A folder brain on this computer is not
+affected.
 
 ### The suggestion, and what silence from it is worth
 
@@ -790,12 +833,17 @@ never changed by an AI, in any mode: the verbs refuse it as `protected_path`
 and say so. Text that names an item on the never-store note, and the `--reason`
 of those verbs and of `propose`, is refused as `boundary_refused` — the
 never-store note decides there, not a declaration in some note's frontmatter.
-(`proposals reject --reason` is kept on this computer, outside the brain, and is
-not screened.) Anything that retires or excludes the never-store note itself
-takes every item off at once, so it needs the person in every mode
+When that refusal says it is because of the write's reason, the change was not
+judged: send the same command again with a reason that does not name the item
+(for example "the person asked for this"), and do not send the person to do
+anything by hand for it. (`proposals reject --reason` is kept on this computer,
+outside the brain, and is not screened.) Anything that retires or excludes the never-store note itself
+is the person's in every mode
 (`needs_person_confirmation`): `retire`, `exclude` and approving a proposal to
-retire it alike. An `undo` that would take an item off the never-store list, or
-leave that note retired or excluded, needs the person in every mode too; one whose
+retire it alike (the list keeps holding either way). An `undo` that would take an item off the never-store list, or
+leave that note retired or excluded, needs the person in every mode too — on a brain
+set to ask before every write the refusal that names the items comes first, and it is
+that question to put to the person; one whose
 put-back text or path names a listed item is refused; and one that would send
 the never-store note to the trash is refused as `fixed_location`. An `undo` of
 an `append` or an `edit` of a note's text is refused as `boundary_refused` only
@@ -894,8 +942,13 @@ excluded a moment ago on the website already counts. A computer still pointed
 at a brain that has moved follows the brain it moved into: that brain's
 excluded folders, and the old one's, both decide.
 
-Say in one line that recording is off. Do not ask whether they are sure, and
-do not keep a summary "for later" on your own — that is exactly what they
+A `recording_off` whose `hint` names a file means that a mark is there and
+cannot be read, so it may be this conversation's: tell the person which file,
+and never delete it to get round it.
+
+If `stop-recording` itself fails, recording is NOT off: say so and do what the
+`hint` says. Otherwise say in one line that recording is off. Do not ask whether
+they are sure, and do not keep a summary "for later" on your own — that is exactly what they
 asked you not to do.
 
 ## What to raise with the user

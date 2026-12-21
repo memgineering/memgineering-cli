@@ -30,6 +30,53 @@ them (`npm warn allow-scripts … memgineering`), so the line that says this at
 install time may not appear. Nothing is broken and nothing needs approving:
 the first `memgineering` command you run in a terminal says it instead.
 
+## As a plugin (Claude Code, Codex)
+
+Claude Code and Codex can also take memgineering as a plugin: the guide, the skills and the
+session hooks, installed the way plugins are installed instead of through `memgineering setup`.
+The plugin carries its own copy of the `memgineering` command (Node.js 20 or newer is needed), so
+nothing else has to be installed; a `memgineering` that the tool's own PATH already finds is used
+instead of the carried copy, at every call.
+
+- Claude Code: `/plugin marketplace add memgineering/memgineering-cli`, then
+  `/plugin install memgineering@memgineering`.
+- Codex: `codex plugin marketplace add memgineering/memgineering-cli`, then
+  `codex plugin add memgineering@memgineering`. Then start `codex` and trust the plugin's hooks on
+  the screen it shows first, or open `/hooks`: until you do, Codex runs none of them — no guide, no
+  session notes — and it asks again after every plugin update. A non-interactive `codex exec` run
+  shows no review prompt, so without an earlier review none of the hooks and none of the guide run
+  there. The plugin's tenth skill, `memgineering:memgineering`, is a fallback an agent may load; it
+  is not the always-on guide.
+
+By itself the carried copy changes none of your tools' files and never updates itself (the plugin's
+host does); it keeps its working files in `~/.memgineering`, which stay when the plugin is taken
+back. On Codex the plugin's hook also keeps one small file in the plugin's data folder.
+
+Codex runs your AI's commands without the network and without writing outside the folder you work
+in, unless you allow a command, so it asks you when memgineering saves a note. When Codex asks and
+you choose not to be asked again, memgineering may run that one command without asking from then on,
+also after it updates itself and while the plugin is switched off. To take that back, delete the
+line that names memgineering in `~/.codex/rules/default.rules`. Allowing `remember` allows it with
+any of its options, also one that names another brain. Allowing the path alone allows every
+memgineering command. If the path of your Codex folder holds a space or another special character,
+Codex asks before every save and cannot remember your answer.
+
+Either the plugin or `memgineering setup` is enough for a tool. With both in one tool, one copy
+of the session-start hook prints the page per firing as a rule, and a finished conversation is
+kept once; the first session after the plugin is installed next to `setup`, and the first after
+a long gap in using that tool, may show the page twice. The guide is shown twice when `setup`'s
+guide block is not exactly what `setup` writes now. `setup` says when it finds the plugin in a
+tool it worked on, and the plugin's own README lists the steps to keep only one of the two. In a
+tool that has both, the hook question `setup` asks says what each answer does there (yes adds
+`setup`'s end-of-conversation hook next to the plugin's; no hooks removes `setup`'s hooks only,
+and the plugin's keep running), and the check after an upgrade leaves out a tool that has the
+plugin and none of `setup`'s files. Windows uses `memgineering setup`, not the plugin: its hooks
+are written for a POSIX shell and have not been run on Windows. The plugin updates when its
+marketplace does; the copy the plugin carries is updated with it, and a command
+installed with `npm i -g memgineering` is updated with that (or by itself where `setup`
+installed it, unless it ran with auto-update off); when their versions differ, a session names
+the one to update in its first lines, once a day.
+
 ## What it does
 
 ```bash

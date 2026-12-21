@@ -1,0 +1,3 @@
+When the shell does not find `memgineering` by name, run it by that path, quotes included.
+When its answer says that Codex's sandbox stopped it, do what that answer says. If you ask for a lasting approval, name one verb, never the path alone.
+A Node.js or memgineering installed while Codex was open is found after `codex app-server daemon restart` and a new session.

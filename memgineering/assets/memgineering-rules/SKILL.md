@@ -97,7 +97,8 @@ memgineering import --text "No new work goes out on a Friday" --area ai-rules \
   not do it.
 - A subject never to store is not a rule here:
   `memgineering import --never-store "<a>,<b>"` (`memgineering-writing`,
-  "Storage boundaries"). An `undo` is refused for a listed item only when it
+  "Storage boundaries"; tell the person only the items its answer names as in
+  force). An `undo` is refused for a listed item only when it
   would bring the item back into a note — taking back a change to a note that
   already holds the word works; if it is refused, nothing was changed: leave
   the note and tell the person, who can take the change back themselves or take

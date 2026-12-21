@@ -1,0 +1,33 @@
+{
+  "name": "memgineering",
+  "version": "0.31.0",
+  "description": "One memory for the AI you connect: recall, remember and revise a brain your agents share, kept in your own folder.",
+  "author": {
+    "name": "memgineering",
+    "url": "https://memgineering.com"
+  },
+  "homepage": "https://memgineering.com",
+  "repository": "https://github.com/memgineering/memgineering-cli",
+  "license": "Apache-2.0",
+  "keywords": [
+    "memory",
+    "agent",
+    "notes",
+    "second-brain",
+    "claude-code",
+    "codex"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "memgineering",
+    "shortDescription": "One memory for the AI you connect",
+    "longDescription": "One memory for the AI you connect: recall, remember and revise a brain your agents share, kept in your own folder.",
+    "developerName": "memgineering",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://memgineering.com"
+  }
+}

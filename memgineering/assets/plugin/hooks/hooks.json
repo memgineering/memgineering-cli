@@ -1,0 +1,47 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c ': memgineering plugin-guide; r=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -n \"$r\" ] && [ -x \"$r/bin/memgineering\" ]; then d=$(mktemp -d \"${TMPDIR:-/tmp}/memgineering-guide.XXXXXX\" 2>/dev/null) || d=; n=; [ -n \"$d\" ] && n=\"$d/note\"; out=$( { env MEMGINEERING_LAUNCHER_NOTE=\"$n\" \"$r/bin/memgineering\" plugin-guide --plugin-version 0.31.0 2>/dev/null; echo \"rc=$?\"; } | head -c 12000 ); c=; [ -n \"$n\" ] && [ -f \"$n\" ] && c=$(cat \"$n\" 2>/dev/null); [ -n \"$d\" ] && rm -rf \"$d\"; case \"$out\" in \"<!-- memgineering-plugin-guide\"*rc=0) printf \"%s\" \"${out%rc=0}\" ;; *rc=69) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but it needs Node.js 20 or newer to run and this machine has none that works (node is missing from PATH, or older than 20, or did not start), so its guide and the notes for this folder were not loaded in this session. Install or repair Node.js 20 or newer from https://nodejs.org, then start a new session. Tell the user first.\" ;; *rc=66) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the own files of the plugin are damaged or incomplete, so its guide and the notes for this folder were not loaded in this session. Reinstalling the plugin in this tool mends it; the next session picks it up. Tell the user first and ask before changing anything.\" ;; *rc=70) case \"$c\" in *copy=path*) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the memgineering command that ran did not answer the way the plugin expects (an older command on this PATH would explain it: npm i -g memgineering brings it up to date), so its guide and the notes for this folder were not loaded in this session. Tell the user first and ask before changing anything.\" ;; *) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin and its own copy started but failed, so its guide and the notes for this folder were not loaded in this session. Running $r/bin/memgineering --version once shows the failure; if it repeats, reinstalling the plugin in this tool mends it. Tell the user first and ask before changing anything.\" ;; esac ;; *rc=71) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but a file named memgineering on the PATH of this machine calls the launcher of the plugin again, so its guide and the notes for this folder were not loaded in this session. Removing or repairing that file mends it; the next session picks it up. Tell the user first and ask before changing anything.\" ;; *rc=72) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the launcher was entered more than 8 times in one chain (a file named memgineering on the PATH of this machine calls it again and again), so its guide and the notes for this folder were not loaded in this session. Removing or repairing that file mends it; the next session picks it up. Tell the user first and ask before changing anything.\" ;; *) case \"$c\" in *copy=path*) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the memgineering command that ran did not answer the way the plugin expects (an older command on this PATH would explain it: npm i -g memgineering brings it up to date), so its guide and the notes for this folder were not loaded in this session. Tell the user first and ask before changing anything.\" ;; *copy=carried*) printf \"%s\\n\" \"memgineering is installed in this tool as a plugin and its own copy started but failed, so its guide and the notes for this folder were not loaded in this session. Running $r/bin/memgineering --version once shows the failure; if it repeats, reinstalling the plugin in this tool mends it. Tell the user first and ask before changing anything.\" ;; *) if [ -n \"$n\" ]; then printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the memgineering command did not answer in time, so its guide and the notes for this folder were not loaded in this session. A new session tries again. Tell the user first and ask before changing anything.\"; else printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the memgineering command did not give the guide the way the plugin expects, so its guide and the notes for this folder were not loaded in this session. A new session tries again. Tell the user first and ask before changing anything.\"; fi ;; esac ;; esac; else printf \"%s\\n\" \"memgineering is installed in this tool as a plugin, but the own files of the plugin are damaged or incomplete, so its guide and the notes for this folder were not loaded in this session. Reinstalling the plugin in this tool mends it; the next session picks it up. Tell the user first and ask before changing anything.\"; fi; if [ -n \"${PLUGIN_ROOT:-}\" ] && [ \"${PLUGIN_ROOT:-}\" = \"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\" ]; then /bin/sh \"$r/hooks/codex-tail.sh\" \"$r\" 2>/dev/null; fi; exit 0'",
+            "timeout": 8
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'memgineering_lookup() {\n  m=; o=$IFS; IFS=:\n  for d in $PATH; do\n    IFS=$o\n    case \"$d\" in\n      /*) ;;\n      *) [ -f \"${d:-.}/memgineering\" ] && break; IFS=:; continue ;;\n    esac\n    if [ -f \"$d/memgineering\" ] && [ -x \"$d/memgineering\" ]; then m=\"$d/memgineering\"; break; fi\n    IFS=:\n  done\n  IFS=$o\n  if [ -n \"$m\" ]; then\n    [ -e \"$d/.memgineering-launcher\" ] && m=\n  fi\n  if [ -n \"$m\" ]; then\n    i=0; l=\n    { while [ \"$i\" -lt 5 ]; do IFS= read -r l || [ -n \"$l\" ] || break; case \"$l\" in *memgineering-plugin-launcher*) m=; break ;; esac; l=; i=$((i + 1)); done; } < \"$m\" 2> /dev/null\n  fi\n}\nmemgineering_lookup\nif [ -n \"$m\" ]; then \"$m\" resurface --limit 5 --deadline 5000; case \"$?\" in 126 | 127) ;; *) exit 0 ;; esac; fi\nr=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -n \"$r\" ] && [ -x \"$r/bin/memgineering\" ]; then \"$r/bin/memgineering\" resurface --limit 5 --deadline 5000 || true; fi; exit 0'",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Read|Glob|Grep|Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'h=\"${MEMGINEERING_HOME-$HOME/.memgineering}\"\nf=\"$h/guard/fast\"\nc=\"$h/config.json\"\nk=\"$h/credentials.json\"\nmemgineering_lookup() {\n  m=; o=$IFS; IFS=:\n  for d in $PATH; do\n    IFS=$o\n    case \"$d\" in\n      /*) ;;\n      *) [ -f \"${d:-.}/memgineering\" ] && break; IFS=:; continue ;;\n    esac\n    if [ -f \"$d/memgineering\" ] && [ -x \"$d/memgineering\" ]; then m=\"$d/memgineering\"; break; fi\n    IFS=:\n  done\n  IFS=$o\n  if [ -n \"$m\" ]; then\n    [ -e \"$d/.memgineering-launcher\" ] && m=\n  fi\n  if [ -n \"$m\" ]; then\n    i=0; l=\n    { while [ \"$i\" -lt 5 ]; do IFS= read -r l || [ -n \"$l\" ] || break; case \"$l\" in *memgineering-plugin-launcher*) m=; break ;; esac; l=; i=$((i + 1)); done; } < \"$m\" 2> /dev/null\n  fi\n}\ng() {\n  memgineering_lookup\n  if [ -n \"$m\" ]; then\n    \"$m\" guard\n    case \"$?\" in 126 | 127) ;; *) exit 0 ;; esac\n  fi\n  r=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"\n  if [ -n \"$r\" ] && [ -x \"$r/bin/memgineering\" ]; then \"$r/bin/memgineering\" guard; fi\n  exit 0\n}\n[ -f \"$c\" ] && [ -f \"$k\" ] && [ -d \"$f\" ] || g\np=$(cat)\ngo() { printf \"%s\\n\" \"$p\" | g; exit 0; }\n[ -n \"$p\" ] || exit 0\nq=\\\"\ncase \"$p\" in */memory/* | *\"$q\"memory/* | *\"\\\\/memory\\\\/\"* | *\"$q\"memory\\\\/*) go ;; esac\nw=${p%%\"$q\"*}\nr=${p#\"$w\"}\ncase \"$r\" in \"$q\"session_id\"$q\"*) ;; *) go ;; esac\nr=${r#\"$q\"session_id\"$q\"}\nw=${r%%[![:space:]]*}\nr=${r#\"$w\"}\ncase \"$r\" in :*) ;; *) go ;; esac\nr=${r#:}\nw=${r%%[![:space:]]*}\nr=${r#\"$w\"}\ncase \"$r\" in \"$q\"*) ;; *) go ;; esac\nr=${r#\"$q\"}\ns=${r%%\"$q\"*}\ncase \"$s\" in \"\" | *[!A-Za-z0-9-]*) go ;; esac\nm=\"\"\nif [ -f \"$f/$s\" ]; then m=\"$f/$s\"; else\n  n=\"\"\n  for e in \"$f/$s\".empty.*; do\n    [ -f \"$e\" ] || continue\n    t=${e##*.}\n    case \"$t\" in \"\" | *[!0-9]*) continue ;; esac\n    [ -n \"$n\" ] || n=$(date +%s)\n    if [ \"$t\" -gt \"$n\" ]; then m=\"$e\"; break; fi\n  done\n  [ -n \"$m\" ] || go\n  [ \"$f/.rules-changed\" -nt \"$m\" ] && go\nfi\n[ \"$c\" -nt \"$m\" ] && go\n[ \"$k\" -nt \"$m\" ] && go\nexit 0'",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'r=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -n \"$r\" ] && [ -x \"$r/bin/memgineering\" ]; then \"$r/bin/memgineering\" conversation-end || true; fi; exit 0'",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

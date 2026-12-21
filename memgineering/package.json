@@ -1,6 +1,6 @@
 {
   "name": "memgineering",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": false,
   "description": "One memory for the AI you connect. Recall, remember, and revise a brain your agents share — stored in your own folder.",
   "license": "Apache-2.0",
@@ -23,13 +23,15 @@
     "dist",
     "assets",
     "scripts",
+    "!scripts/gen-notices.ts",
+    "!scripts/build-plugin.ts",
     "README.md",
     "CHANGELOG.md",
     "NOTICE"
   ],
   "scripts": {
     "dev": "tsx src/index.ts",
-    "build": "tsup && rm -rf assets && mkdir -p assets && node scripts/copy-skills.mjs",
+    "build": "tsup && tsup --config tsup.plugin.config.ts && rm -rf assets && mkdir -p assets && node scripts/copy-skills.mjs && tsx scripts/build-plugin.ts",
     "typecheck": "tsc --noEmit",
     "pretest": "pnpm build",
     "test": "vitest run",

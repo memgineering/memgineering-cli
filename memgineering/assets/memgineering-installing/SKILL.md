@@ -93,11 +93,18 @@ memgineering registry update        # take everything in range
 memgineering registry update user/slug --dry-run
 ```
 
-`outdated` answers in three states, and the middle one is the point:
+`outdated` answers in three states for a package the registry answered about,
+and the middle one is the point:
 
 - `up_to_date`
 - `in_range_update` — `update` will take it
 - `out_of_range` — a newer major exists and `update` will NOT take it
+
+A package it got no version for is never called up to date: `unknown` (the
+registry could not be asked — say so, and run it again later or as its `hint`
+says) and `gone` (deleted, renamed or private). `update` has the same two, and
+`no_match` when no release is inside the recorded range. When nothing at all
+could be asked, both end in an error: that is not "nothing needs updating".
 
 A major is never applied on its own. A bare install records `^<version>`, so
 `update` fetches the highest release still inside that. To cross a major, pull

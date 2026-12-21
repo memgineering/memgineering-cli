@@ -1,0 +1,17 @@
+{
+  "name": "memgineering",
+  "owner": {
+    "name": "memgineering",
+    "url": "https://memgineering.com"
+  },
+  "description": "memgineering: one memory for the AI you connect, as a plugin for Claude Code and Codex.",
+  "plugins": [
+    {
+      "name": "memgineering",
+      "source": "./memgineering/assets/plugin",
+      "description": "One memory for the AI you connect: recall, remember and revise a brain your agents share, kept in your own folder. Carries its own command in Claude Code; needs Node.js 20 or newer.",
+      "homepage": "https://memgineering.com",
+      "category": "productivity"
+    }
+  ]
+}

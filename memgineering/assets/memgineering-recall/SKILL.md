@@ -323,7 +323,11 @@ On a brain in the new layout — hosted or in a folder — the page opens with a
 session section before the cards: the subjects never to store, the AI rules for this folder's
 project and the ones that hold everywhere, the notes about the person, and
 whether setup has finished. Follow those rules without being asked, and never
-save anything a never-store item names. The section is cut to a token budget,
+save anything a never-store item names. The never-store line lists only the
+items that stop a save: an item of one character is ignored by the check that
+refuses a save, so the page leaves it off, and a brain whose items are all that
+short shows no such line — do not tell the person such an item protects
+anything. The section is cut to a token budget,
 most important first; when it says something was left out, it is not the
 whole brain — `memgineering rules` lists every rule that binds here and
 `memgineering recall` finds the rest. Cards that did not fit are said to be
@@ -335,6 +339,15 @@ the offer is not making it: record their answer with `memgineering setup-state
 section says it was already offered today, say nothing unless they bring it up.
 When it says setup is not recorded here, that is not unfinished — offer
 nothing on that alone.
+When a closing line of the session section says that one or more changes from
+the background AI wait for approval (it starts with their count and ends with
+the link), the person has changes the background AI queued that only they can
+decide, on the website, at that link (the
+`--json` page has the count and link as `pending_approvals`). Tell them once,
+with the link, then carry on with the task. Approving or rejecting is theirs
+alone: do not try to, do not ask them to confirm it for you, and do not queue
+the same change again. The page names a count and a link, never what the changes
+are; say nothing about their content.
 A brain still in the old layout — hosted or in a folder — ends the page with
 one line offering the move to the new layout: mention it, and carry on with
 the task whatever they answer; record the answer with `memgineering old-brains

@@ -9,6 +9,545 @@ upgrade and by agents summarising a release, and both re-render it in whatever
 language the reader wants. The bilingual rule the monorepo applies to
 `@rayul/kordis` does not extend here.
 
+## [0.31.0] — 2026-12-21
+
+### Added
+
+- **`memgineering login --read-only` signs a terminal in so it can read your
+  brains and cannot change anything.** You approve it on a screen that says it
+  can read and download everything in every brain of the account, can also see
+  the account's name and email address, which places are signed in to the
+  account, its settings and its consent answers, and cannot change or delete
+  anything. It comes with no registry sign-in. Every change an AI then tries is
+  refused with `read_only_sign_in` and a hint to ask you first; recall, open,
+  evidence, resurface, rules, export and the list of sign-ins work (recall, open
+  and resurface still land in the read log, as for any sign-in). `whoami` and
+  `signins` show it; `logout` ends it. If the brain server is older than this,
+  `login --read-only` refuses before showing any link or code
+  (`read_only_unsupported`). Folder brains are not affected.
+- **`memgineering signins` lists every place your account is signed in, and
+  `signins end <id>` ends one.** Each row says what it is (this terminal,
+  another terminal, the website, a chat app), when it was made, when it was last
+  used (to the hour at best) and whether it is read-only; the first 8 characters
+  of an id are enough. A sign-in made by a terminal — one that sent its client
+  text, or the one `setup --web` makes — is shown as a terminal, named `terminal
+  sign-in` (`setup sign-in` for the one `setup --web` makes; never by program,
+  version or operating system); a sign-in
+  labelled only `cli sign-in` (a pairing that sent no client text) is shown as
+  "sign-in (device not recorded)", never guessed to be a terminal. `whoami`
+  points to it. Ending this terminal's own sign-in is refused (`logout` does that
+  and clears the stored token), and so is ending a website sign-in on its own
+  (the browser makes a new one on its next page load; sign out in that browser or
+  use `logout --all`).
+- **`memgineering setup --other-tool <name> --guide-file <path> [--skills-dir
+  <dir>]` connects a tool that is not on setup's list but loads an instruction
+  file.** The guide (ending with the real skills folder and the statement that no
+  hook runs) is added behind the person's text in that file, the nine sub-skills
+  are copied to a folder, nothing is registered anywhere, and the tool is
+  remembered so every later `setup` keeps it current. `setup --forget-other-tool
+  <name>` takes back only what setup recorded writing and finds as it left it,
+  and leaves the rest of the file as it finds it, with two exceptions: after the
+  way out for a lost list (see Compatibility) the blank space above the block is
+  trimmed, and where the person pasted an exact second copy of setup's block
+  above setup's own, the copy above is the one taken. A computer with only such a
+  tool is no longer refused with "no supported agent tools". `--json` gains
+  `other_tools`, `forgotten` and `unclaimed_guides`; a new error code,
+  `other_tool_refused`. The guide goes only into an instruction file: a name
+  that is Markdown or plain text (`.md`, `.mdc`, `.markdown`, `.txt`, no
+  extension, or a dot-name ending in `rules` such as `.cursorrules`) and text
+  that is not a script, JSON or XML. A shell start-up file (`.zshrc`, `.bashrc`),
+  a JSON, YAML or TOML configuration file or the like is refused before
+  anything is written, in every run that would write (`other_tool_file_not_instruction_name`
+  and `other_tool_file_not_instruction_text` for a tool recorded earlier), with
+  a hint to name the tool's own instruction file or to say it has none;
+  `--forget-other-tool` still takes a block back out of any file.
+- **`memgineering setup --agent --no-login --refresh-other-tools` brings the tools
+  added with `--other-tool` up to date and touches nothing else.** No tool on
+  setup's list, no hook, no sign-in and no recorded answer is written; it takes no
+  other option (`--dry-run` and `--silent` are accepted), refuses with the way to add
+  one when none is recorded, replaces a sub-skill file the person edited (the notice
+  names those files as the last look found them and says to run the command with
+  `--dry-run` for them as they are now: what was typed in them is lost), and leaves
+  a tool it cannot rewrite as it is, with the reason, writing the other tools (nothing
+  of a tool whose guide it refuses) and exiting
+  `1` (a sub-skill file setup never wrote is left with a hint and the exit code stays
+  `0`). After an upgrade the guidance notice now names such a tool — behind, left as it
+  is (edited block, broken markers, file gone, not a plain file, and the other reasons
+  `setup` gives), or not looked at yet — with that command, on the session page, in
+  `setup-state` (text and `--json`: `guidance.other_tools_command`), in a bare run and in
+  the typed once-a-day line. Nothing rewrites such a tool by itself: not a session
+  start, not the check, not a bare run; only the background check and a command a
+  person runs open its file, and every other surface says what the last look recorded.
+  A missing `guidance` key now means nothing is named in any recorded tool.
+- **`survey` lists the files two always-on bots keep.** Hermes (`SOUL.md`,
+  `memories/USER.md`, `memories/MEMORY.md` in its home, its named profiles and,
+  on Windows, `AppData/Local/hermes`) and OpenClaw (`SOUL.md`, `IDENTITY.md`,
+  `AGENTS.md`, `USER.md`, `MEMORY.md`, `DREAMS.md` and the `memory/` folder in
+  `.openclaw/workspace`, `.openclaw/workspace-<agentId>` and
+  `.openclaw-<profile>/workspace`), by name, count and size, opening none. Rows
+  carry `tool: hermes | openclaw` and two new kinds: `profile_file` (what the bot
+  recorded about the person) and `memory_file` (what it learned). A vault that is
+  a bot's workspace counts the bot's files as the bot's rows, not as notes.
+  OpenClaw's own configuration is not read and a Hermes home moved by its
+  environment variable is not looked for, so a bot that keeps its files elsewhere
+  is not listed.
+- **`memgineering tidy runs [--limit n]` lists the passes a folder brain's tidy
+  has finished** — when, which days' notes, how many lines went through, what each
+  wrote, whether it was taken back; read-only, no note text. `tidy material
+  --again` and `tidy apply --again` hand the last days' notes over again whatever
+  earlier passes went through — only when the person asks. `tidy material`
+  answers `handover` (the id of the hand-over it made, on a folder brain),
+  `gone_through`, `days_left_out`, `window_days` and each item `date`; `tidy
+  apply` reads an optional `handover` in the plan and answers `record` (`kept`,
+  `days`, `lines`, `handover`, `new_since_handover`, and `handover_why` when it
+  did not use one).
+- **A brain whose background AI has changes waiting for the person's approval
+  says so in the session page**: one sentence with how many wait and the
+  website's approvals page, and `session_context.pending_approvals`
+  (`{count, url}`) under `--json`. Nothing is added when none wait, and what the
+  changes hold is never in it. The line comes from the server, so it appears as
+  soon as the server is deployed — a 0.30 CLI and the 0.4.0 connector already
+  show it.
+- **The npm package carries a plugin for Claude Code and Codex.** `pnpm build`
+  writes `assets/plugin/` (inside the package) from the same skills and hook
+  commands `setup` uses. The plugin's own README and the `memgineering-setup`
+  sub-skill name the commands that add it (`/plugin marketplace add
+  memgineering/memgineering-cli` in Claude Code, `codex plugin marketplace add
+  memgineering/memgineering-cli` in Codex) from the project's public repository,
+  which offers the plugin from the mirror commit of the release that carries it;
+  between the package's publication and that commit the commands find nothing.
+  In Codex the plugin's hooks
+  run only after the person has trusted them in `/hooks` (again after every plugin
+  update); until then none of them runs.
+- **Claude Code and Codex work with only the plugin installed.** The plugin carries
+  its own copy of the `memgineering` command (`bin/`, `runtime/`, with the licence
+  notices of what is bundled); it needs Node.js 20 or newer. A `memgineering` on the
+  tool's PATH still wins at every call, and the carried copy runs only when there is
+  none. The session's guide and the plugin's skills say where the command is; in Codex
+  that is a path that stays the same after an update.
+- What the carried copy does not do: it writes no tool's file by itself and never
+  updates itself. `memgineering setup` in any form is refused in it
+  (`setup_not_in_plugin_copy`, nothing written), `memgineering update` names the
+  tool's own way to update the plugin and changes nothing, and `setup-state` says
+  first (`copy` under `--json`) that the answering copy is the plugin's. Its launcher
+  has exit codes of its own: 66 (the plugin's files are damaged), 69 (no usable
+  Node.js), 70 (the carried copy started and failed), 71 and 72 (a `memgineering` on
+  the PATH calls back into it).
+- **When Codex's sandbox stops a command, the error says how to ask you for
+  approval.** Codex runs your AI's commands without the network and without writing
+  outside the work folder, so a save ended in a bare `EPERM` and the AI gave up. Every
+  copy of the command now adds one line. With the plugin's copy you can allow
+  `remember`, `recall` and four more verbs for good; with a command installed by npm
+  you are asked each time.
+- **Hidden verb `memgineering plugin-guide`**: the plugin's session-start hook
+  prints the guide through it, so the guide always matches the installed command;
+  like the other hook verbs it does no update check, makes no request and writes
+  no config. It also says once a day, for the running host, which of plugin and
+  command to update.
+- **The plugin and `setup` can live in one tool without printing the session page
+  twice.** One copy of the session-start hook prints per firing: the first copy
+  to start takes an empty claim file in `hook-claims/` (named by a hash of the
+  session and the event's source), the other stays quiet, and the claim goes the
+  moment the page is written, so a later firing of the same session prints its
+  page again. The plugin's copy leaves a small marker in memgineering's own
+  folder each time it runs (written without following links); setup's copy claims
+  a firing only while that marker is recent, and otherwise behaves exactly as
+  before. The first session after the plugin is installed next to `setup`, and
+  the first after a long gap in using that tool, may show two session pages; so
+  may two copies that reach the claim at different moments.
+- **`setup` says when the plugin is also installed in a tool it worked on**:
+  `plugin_also_installed` and one more hint under `--json`, the same lines in the
+  human answer, the `--dry-run` answer and the ending of `setup --web`. Nothing is
+  skipped or removed; the steps to keep only one are in the answer.
+
+- **`--json` passes on what came off the never-store list.** After a confirmed write
+  that took items off the never-store list of an account brain, the server's answer
+  carries `never_store.off_the_list` (the items, each once) and
+  `never_store.off_the_list_total` (the whole number), present only then;
+  `import --text --json` shows them as the server sent them.
+
+- **`memgineering settings new-config [--confirmed] [--retention-days <n>]`**: the way
+  out of a `config.json` that cannot be read (not JSON, or JSON this release rejects).
+  Without `--confirmed` it prints what a new file would carry over and what it would
+  leave out, and changes nothing. With it, the old bytes are kept beside the file as
+  `config.json.kept-<12 hex of their sha-256>` (mode 600) and a new file is written:
+  folder brains, the default, the hosted brain's pointer, project bindings and the
+  recorded answers (among them "arm the hooks?" and what setup wrote) carry over when
+  they are valid; sign-in follow-ups, bookkeeping and unknown keys never do; auto-update
+  is off unless a valid answer carried. It refuses on a healthy config, on a file a newer
+  release wrote, and on a file that cannot be opened.
+- Three error codes, `config_damaged`, `config_from_newer_release` and
+  `config_unreadable`, each with its one step.
+- `setup-state --json` gains `config: {state, why, step}`, and `plan.path` is `unknown`
+  with `next: null` when the file cannot be read; `logout --json` gains
+  `config_records_not_cleared`.
+- `config.json` records `writtenBy`, the newest release that saved it, so a copy that
+  cannot read the file can tell that a newer one wrote it.
+
+- **The record of tools added with `--other-tool` is a file of its own.** When
+  `other-tools.json` cannot be read, setup's `--other-tool`, `--forget-other-tool` and
+  `--refresh-other-tools` refuse with `other_tools_record_damaged`,
+  `other_tools_record_from_newer_release` or `other_tools_record_unreadable`; a plain
+  `setup` does its four tools, skips the others, stamps nothing and says so;
+  `setup`, `setup-state`, `survey` and `cleanup list` carry `other_tools_record` under
+  `--json`; `cleanup delete` refuses. A tool is never read as absent because the file
+  could not be read.
+- **Forgetting a tool added with `--other-tool` can be finished from wherever it
+  stopped.** The entry is marked first and removed last; every step is safe to
+  repeat; while marked, setup, refresh and the upkeep neither re-arm the tool nor list
+  its files as unclaimed, `cleanup` still protects its guide file, and the session page
+  and `setup-state` say so. A step that cannot be done stops the forget with the step,
+  what refused (read or write permission, file or folder) and the one command that
+  finishes it (`other_tools_forgetting` under `--json`).
+
+### Changed
+
+- A new terminal sign-in whose pairing carried client text is labelled `terminal
+  sign-in` instead of `cli sign-in`; the label names no program, version or
+  operating system, and nothing new is collected or kept. Older sign-ins keep
+  their labels, and `signins` shows any of them as a terminal by that fixed name.
+- The end of a conversation on a read-only terminal: where you gave the
+  outside-AI agreement, the reduced conversation is still sent once, the server
+  refuses it (`read_only_sign_in`) and stores nothing, and nothing is kept on the
+  computer; without that agreement nothing is sent and the usual local copy is
+  kept.
+- `setup --web` on a terminal signed in read-only now says, before it shows the
+  code or the link and in every form (waiting, detached, `--print-url`, `--json`),
+  that approving makes a full sign-in and that the read-only one stays live until
+  `memgineering signins end <id>` ends it; a run that waits in the foreground says
+  so again once the sign-in is applied. `registry publish` on a read-only terminal
+  tells the AI to tell the person that publishing needs a writing sign-in
+  (`logout`, then `login`); a terminal that is simply not linked reads the same
+  hint as before.
+- In a file named with `--guide-file` setup replaces and removes only a block it
+  has a record of, found by what it wrote; any other guide marker line in the file
+  is the person's text and changes nothing, and an add into a file that already
+  holds such a line is refused before anything is written (take those lines out,
+  or name another file). In the skills folder setup writes, rewrites and deletes
+  only files it created itself. A first add is checked ahead for everything it
+  will write and, when something fails that no check could show, taken back before
+  it is reported; the four tools may already have been refreshed in that run. The
+  place named and each protected place are compared on their real locations; a
+  skills folder that is a brain, sits in one, holds a registered brain's root or
+  has a brain as a direct child is refused (a brain deeper down is not looked
+  for). The file keeps its mode and group; extended attributes and access-control
+  lists are not carried over.
+- A `setup` that loses its lock — a computer that slept, a stopped process — stops
+  everything, tools added with `--other-tool` included: nothing more is written or
+  deleted, and it says what it had already written. Where a first add had left its
+  block in the named file without a record, it says that too: the same command is
+  refused until the guide lines are taken out of that file by hand, and the
+  command for the built-in tools, without `--other-tool`, finishes those meanwhile;
+  where nothing of that kind was left it says the same command finishes the rest.
+- `cleanup list` / `cleanup delete`: a new `not_offered` reason, `live_state`, for
+  an always-on bot's own files and for any folder that is, holds or sits inside the
+  bot's folders, in the places `survey` lists and nowhere else. They are offered
+  for keeping only, and a delete refuses them by id, by path and through a link,
+  whatever the list said. A folder holding a bot's files somewhere `survey` does
+  not recognise is NOT protected and is offered for deletion like any other. A note
+  folder or Obsidian vault that is, or sits above, a Hermes or OpenClaw workspace in
+  a recognised place is therefore no longer offered for deletion.
+- `cleanup`'s `projects_unknown` reason (every delete refused) now also covers a
+  computer with more bot profile or workspace folders than the survey records; its
+  message and hint say "project or bot folders". The survey's `too_many` label says
+  the same. No change to the JSON.
+- On a brain in a folder, `tidy material` reads the last days' daily notes instead
+  of today's only (the window answers as `window_days`) and leaves out the lines a
+  finished `tidy apply` went through (one small file per pass in the brain's
+  `memgineering/tidy/`). A pass records the lines of the hand-over its plan names
+  and no others: every `tidy material` makes its own hand-over (kept on this
+  computer, outside the brain, for a limited time), the plan carries its id, and a
+  plan that names none, an unknown one, another brain's or one that has expired
+  records nothing of the days it read — they are handed over again next time. A run
+  that waited for the person's yes records its own written lines when it finishes.
+  A line a finished pass went through is not handed over again until that pass is
+  taken back or the person asks to go through the days again. Lines saved before
+  this release are handed over once more. An account brain still reads today's note
+  only.
+- `session_context.hint` can now carry the approval sentence ahead of the sentence
+  about an empty part.
+- **The guidance check after an upgrade leaves out a tool that has the plugin and
+  none of setup's files.** When every file `setup` recorded for a tool is gone and
+  the plugin is present for that host (looked for in `MEMGINEERING_AGENT_HOME`
+  first, then `CLAUDE_CONFIG_DIR` / `CODEX_HOME`, then the default folder), no
+  notice, no hook question and no command names that tool, and `setup` is not asked
+  for it; anything the check cannot tell stays in it. For a tool that holds
+  setup's files and also has the plugin, the hook question says what each of its
+  three answers does there: yes adds setup's end-of-conversation hook next to the
+  plugin's (a conversation is still kept once); no hooks removes setup's hooks only,
+  and the plugin's own hooks keep running; put it off leaves both as they are. This
+  replaces the earlier wording that the session page names `setup-state` "where the
+  plugin is around" and that `setup-state` limits the command to some tools: the
+  tools left out are the ones above, on every surface.
+- **The session-start page hook decides the upgrade notice from the record the
+  background check keeps in memgineering's own folder** (`guidance-store.json`),
+  not from a look at the agent tools' files. Before its page it reads no recorded
+  guide or sub-skill file and no record of the plugin; the one older read under an
+  agent tool's folder is the refresh of the hook command text in its settings files,
+  and it reads those two hook files only when they are plain files. The plugin's
+  guide hook reads the tool's own instruction file in a child process under a time
+  limit. Where setup's hook and the plugin's are both installed, only the copy that
+  prints the page starts the background check; a copy that stays quiet starts
+  nothing.
+- The end-of-conversation copy kept on this computer is keyed by session, content
+  and the brain it is kept for: a second copy of the hook writes nothing new, and a
+  resumed session that ends again with more in it is kept again.
+- The plugin's guide is quiet only next to setup's guide block exactly as `setup`
+  writes it for that tool with its hooks on (read from the host's own instruction
+  file; unreadable or slow means the full guide). It also says what "keep only the
+  plugin" takes: the settings lines to remove, and that the plugin's own lines stay.
+- `setup-state` on a computer with no brain and only the plugin says step 0 is just
+  the brain (no `setup`); a computer whose only install is the plugin is no longer
+  told that memgineering is "not set up yet", and `use --brain` no longer says no
+  guidance is recorded there. A failed background update no longer names a `setup`
+  command to stop the attempts on a machine with the plugin.
+
+- The documents and the writing sub-skill no longer say that retiring or excluding the
+  never-store note takes the list out of a session's briefing. It does not: retiring
+  changes the note's status, and saves and the session start still read the list.
+
+- **A `config.json` that cannot be read no longer reads as "no brain".** Every typed
+  verb refuses before it does anything, saying why and that nothing was changed; a bare
+  `memgineering` prints the same words and no setup or sign-in step. The verbs that
+  still run are `setup-state` (read-only), `whoami`, `logout`, `update` and
+  `settings new-config`. Verbs that need no config are refused all the same
+  (`signins`, `brains`, `registry search` and `read`, `survey`, the `--vault` and
+  `--local` forms).
+- **Saving the config writes back, untouched, what the command did not change.** Keys
+  this release does not know, and values a newer release widened, survive a save; list
+  entries are matched by what they are (a brain by its folder, a binding by its
+  directory, the hosted pointer by its server and brain), never by position.
+- With a config that cannot be read, the hooks write nothing: session start prints the
+  words and no page, the plugin's guide replaces its connect text with them, the guard
+  lets the tool call through silently, and the end of a conversation records and prunes
+  nothing.
+- `logout` signs out in every state and says which follow-up records in `config.json`
+  it could not check or clear, where it used to report a clean sign-out.
+
+- `cleanup` never offers a file carrying memgineering's own-line guide markers,
+  whatever the record says, and lists a file it could not check (unreadable, or larger
+  than it reads) with that reason instead of offering it.
+- A flag-less `setup` keeps every answer `config.json` records — the hooks,
+  auto-update and error reporting — even when the config lacks the record of what setup
+  wrote; defaults apply only where nothing is recorded.
+- `settings new-config` no longer has an other-tools row and leaves the record alone.
+- `registry outdated` and `registry update` under `--json`: a package the registry did
+  not answer about has a new `status` (`gone`, `unknown`, and `no_match` in `update`),
+  with `latest` and `outdated` (or `to`) `null`, and an `error` and a `hint`. It used to
+  be `up_to_date` with the installed version as `latest`.
+- `logout --json`: `registry` can be `unconfirmed` (the registry refused this
+  computer's registry sign-in without saying why; a second `logout` in a row reads
+  so), and a sign-out that left something on this computer has `signed_out: false`,
+  `files_left` and exit code 1.
+- The "newer release" step for a `config.json` or `other-tools.json` this release
+  cannot read names the plugin's update where the plugin's own copy answers.
+
+### Fixed
+
+- **The session page no longer lists a never-store item that stops nothing.** A
+  list line of one character (`- a`) is ignored by the check that refuses a save,
+  but `memgineering resurface` named it on the `Never store` line, on a folder brain
+  and on a hosted one, and in `--json` as `session_context.never_store.items`. The
+  page and `--json` now list only the items the check acts on; a brain with none
+  (no item, or only one-character ones) prints no `Never store` line, and its closing
+  sentence no longer says to save nothing the never-store items name (it still does
+  when some items were left out to fit the budget). A hosted answer that carries an item which is not
+  text lists the text items and does not fail. The server's answer and the engine's
+  own sentences (`left_out`, the hints) are unchanged.
+- **`import --never-store` and `import --text` into the never-store note say what
+  the note reads after the write, not what was typed.** A comma inside a bracketed
+  remark stays with its item; an argument that begins with a list mark is read as a
+  list line; a quoted or task-box item is named as the note reads it; an item the
+  note already holds (width, case and spacing do not make a new one) is named as the
+  note spells it and is not written again. An argument that holds nothing the note
+  reads as an item, or an item of one character, is refused whole with nothing
+  written, and "already on the list" is said only when it is true. An item that an
+  earlier line of the note still holds is named as held, never as "not in force".
+- **On a folder brain, a `--text` into the never-store note in which no line is read
+  as an item is refused with a hint and nothing written**, as the server refuses it;
+  a text that would take an item off the list is refused too, before the brain's
+  permission question, and `--confirmed` does not waive it. An import into the note
+  never takes an item off the list on a folder brain; an undo or a restore still
+  can, with the person's `--confirmed`.
+- A text written into the never-store note is no longer refused for naming an item
+  the list already holds.
+- Against a server whose answer says nothing of what it read, no item is named as in
+  force; the answer says so and names the command that shows the list, under `--json`
+  too.
+- A command that one of these answers prints carries the `--local` and `--vault` of
+  the call it answers, and the lines a refusal asks to be sent again are printed
+  whole.
+- `remember --never-store` on a kept archive's moved-save path checks its items
+  before the save is made.
+- On a brain that asks before every write, the answer of `import` says "Nothing was
+  written." once.
+
+- **On an account brain that asks before every write, taking an item off the
+  never-store list asks the question that names the items.** An append to the
+  never-store note, the undo of an append or an edit, and the undo of the first save
+  that made the note asked the brain's ordinary question first, and the one yes then
+  also answered the question only the person may answer. The server now asks
+  `only the person may take … off the never-store list (…), in any permission mode`
+  first, and one yes answers it. A text that would stop nothing is still refused
+  before any question.
+- **Retiring the never-store note needs the person at every door.** The approval of a
+  retire proposal was decided by the brain's permission mode alone — with no question
+  at all on a brain that never asks — and the undo of an unretire asked the ordinary
+  question; both now ask what `retire` asks.
+- Writing a new note at a path that is taken answers `note_exists` before any
+  permission question, for every note. `import --text` into a note that exists
+  therefore meets the append's question, not the one for a new note.
+
+- `import --text` into the never-store note of an account brain, confirmed, with a
+  text that took items off the list, names them in its answer — "These items are no
+  longer on the never-store list: …", with "(and N more)" from the server's whole
+  number — where it said the server does not say which items left. Against a server
+  that sends no such field the sentence is unchanged, and so is `--json`.
+- On a folder brain, the refusals of `retire` and `exclude` on the never-store note,
+  and of an undo that would leave it retired or excluded, say what each really
+  changes: retiring changes the note's status and the list stays on the session
+  page; excluding takes the list off the session page; a save naming an item is
+  still refused either way. They said the list was taken off.
+
+- **A config the CLI could not read was written over by the next save.** It read as
+  empty, and any saving command then stored that emptiness: every linked brain, the
+  default, the bindings and the recorded answers were forgotten without a word (measured
+  with 0.29.0 and with the 0.30.0 release candidate: two linked brains and one `init`
+  left only the new one). Such a file is now never written over; see
+  `settings new-config`.
+- **The conversation archive is no longer pruned at the 30-day default when the config
+  cannot be read.** A file that cannot be read prunes nothing, and a command uses the
+  period it read when it started.
+- `registry outdated` and `registry update` no longer call a package up to date that
+  the registry could not be asked about. They say which are not known, which are gone
+  and which have no release in the recorded range, and fail when nothing could be
+  asked.
+- `logout` ends the sign-in on the server first, whatever the state of this computer's
+  folder, and says "signed out" only when the server said so. A file that could not be
+  deleted is named, with exit code 1, and the same command again finishes it. A damaged
+  sign-in file is no longer "not signed in": nothing was ended, and the answer names
+  "disconnect everything" on the website.
+- `logout` says when the registry sign-in was not ended or could not be confirmed.
+  `logout --all` says "everywhere" only when that is so; with a sign-in that had been
+  ended before, it cannot end the others, and the answer says how to be sure.
+- "Don't record this conversation" now holds also when its mark on this computer is
+  damaged or cannot be read: conversations that were running when it was written are
+  not recorded, and the AI's own saves are held back for twelve hours. It used to be
+  taken as no mark. `remember --dictated` always saves. When `stop-recording` cannot
+  write its mark, it says that recording is NOT off.
+- `delete-account` names the files it could not take away from this computer, and the
+  same command again finishes the job. When both accounts had been deleted by an
+  earlier run it says that this run deleted none, and does not speak for one you made
+  since.
+- When memgineering's own folder cannot be written, commands that also change something
+  elsewhere (`init`, `create`, `push`, `rename`, `delete-brain`, `old-brains delete`,
+  `registry pull`, `registry update`, collecting a sign-in) are refused before they
+  change anything. They used to leave a brain that was linked nowhere, or lose a
+  sign-in you had just approved.
+- `cleanup` says "another memgineering process" only when there is one, no longer when
+  its folder cannot be written.
+- `old-brains list`, `setup-state --old-brains` and `tidy done` say what could not be
+  asked or deleted, instead of "none is waiting" and "not kept for this brain".
+- `import --text` says when this computer could not note that a text is written, so
+  that it is not given twice.
+- Signed in with no brain selected, the error of a command that Codex's sandbox stopped
+  no longer suggests making a new brain.
+- A request refused while connecting says that nothing was sent, no longer that it may
+  have arrived.
+- A write on a brain in a folder whose `--reason`, and nothing else in it, names an item
+  on the never-store list is refused as `boundary_refused` with a hint of its own: the
+  change was not judged, the reason may not name the item, and the same command again
+  with another reason (for example "the person asked for this") goes ahead — no longer
+  the hint for a save that tries to get past the list ("only the person takes an item
+  off", "do not send the same fact with the word taken out"), which still answers a text
+  that names an item, and answers first when both do. The hosted brain says the same.
+
+### Compatibility
+
+- The list of tools added with `--other-tool` is kept in its own file,
+  `other-tools.json` in memgineering's folder, no longer in `config.json`, so a save
+  of `config.json` by an earlier release leaves it alone (checked against the
+  published 0.29.0 and the 0.30.0 release candidate, both orders). A config written
+  by a build from before this change that still holds `system.otherTools` loses that
+  key at its next save; the tool is recorded again with
+  `setup --other-tool <name> --guide-file <file>`.
+- The record the guidance check keeps (`guidance-store.json`) gained two lists of
+  tool ids, `history` and `pluginIn`. An older copy ignores them and a later write
+  by it drops them; this version restores them at its next look.
+- The same file gained three optional fields for the tools added with `--other-tool`
+  (a result per tool, the part of the built-in command's effects that concerns them,
+  and the day a look was started): names, codes and fingerprints only, omitted where no
+  such tool is recorded. An older copy ignores them and a later write by it drops them;
+  until the next look the notice says those tools have not been looked at.
+
+### Agent guidance
+
+- `memgineering-writing`, `memgineering-setup`, `memgineering-rules`: after an import
+  into the never-store note, tell the person only the items the answer names as in
+  force (`items`, `never_store.in_force`); `not_written`, `still_held` and
+  `list_shrank` and the hints of the refusals say the rest. An import never takes an
+  item off the list on a folder brain; an undo or a restore still can, with the
+  person's `--confirmed`.
+- `memgineering-writing`: a `boundary_refused` that says it is because of the write's
+  reason is not about the change; send the same command again with a reason that does
+  not name the item, and do not send the person to do anything by hand.
+- `memgineering-recall`: tell the person about waiting approvals, with the link, and
+  never approve, reject or queue the change again.
+- `memgineering-setup`: `signins` (ending a terminal's sign-in ends its brain access
+  only — the registry sign-in made beside it stays until `logout --all`, and the
+  answer says so with `registry_ended: false`); `login --read-only` and
+  `read_only_sign_in` (relay a refusal once, never retry, never run `logout` or
+  `login` to get round it; `memgineering-writing` and the memory map say the same);
+  "A tool that is not on the list" and nine sub-skills (Grok has an end-of-turn
+  hook); the bot rows and their protection limits (a bot's files are imported with
+  `--by ai` by default); memgineering installed as a plugin (the Codex hook review,
+  one of plugin and `setup` per tool, the way out of setup's copy by hand in three
+  steps, "Setup on a plugin-only machine", "Turning things off" there, and that a
+  hook that runs out of time is dropped without a word); what a missing `guidance`
+  key in `setup-state --json` means (nothing is named in any recorded tool; a tool
+  added with `--other-tool` that has not been looked at is named) and the three hook
+  answers where the plugin is present; after an upgrade a tool added with `--other-tool`
+  is named and never rewritten by a session start or a check, and
+  `setup --agent --no-login --refresh-other-tools` is the command that brings it up to date.
+- `memgineering-cleanup`: the `live_state` reason with the same limit, and the wider
+  `projects_unknown` wording.
+- `memgineering-tidy`: copy `handover` from `tidy material` into the plan and apply
+  it in the same sitting (without it nothing is lost; the days come back); what a
+  pass records and when (not a dry run, not while a write waits for the person, not
+  when every action was refused, an empty plan counts); `--again` only when the
+  person asks.
+- The memory map names `signins`.
+- `memgineering-recall`: the never-store line of the session page lists only items
+  that stop a save; an item of one character is left off, and a brain with only
+  such items shows no line (do not tell the person it protects anything).
+- `memgineering-writing`: on an account brain that asks before every write, put the
+  question that names the never-store items to the person as it is asked; after the
+  yes, tell the person which items came off the list.
+- `memgineering-writing`: after a confirmed write that took items off the never-store
+  list of an account brain, the CLI's answer names what came off; tell the person
+  which.
+- `memgineering-setup`: `plan.path` may be `unknown` — do not proceed and read
+  `config`; do not run `init`, `setup` or `login`. Ask the person before
+  `settings new-config --confirmed` (nothing in the CLI checks that they said yes, as
+  with `old-brains`), and before `memgineering update` when a newer release wrote the
+  file.
+- `memgineering-setup`: what to do with `other_tools_record` and its three codes (ask
+  the person; run the printed move-aside command after they agree; list the files with
+  `setup --agent --dry-run --json`; never add a tool again as if nothing were
+  recorded), and how to finish a forget that stopped.
+- `memgineering-setup`, and every skill the plugin carries: where the command is when
+  only the plugin is installed, what the carried copy refuses, that Codex asks before a
+  save, and how to take an approval back.
+- `memgineering-setup`: what each answer of `logout` claims; relay it when the registry
+  sign-in was not ended or not confirmed.
+- `memgineering-installing`: a package that is `gone`, `no_match` or `unknown` is not
+  "up to date"; say which it is.
+- `memgineering-writing`: a `recording_off` whose `hint` names a file means a mark that
+  cannot be read: tell the person which file, and never delete it to get round it. When
+  `stop-recording` itself fails, recording is NOT off.
+- `memgineering-tidy`: `not_deleted` from `tidy done` is a conversation that is still on
+  this computer.
+
 ## [0.30.0] — 2026-12-20
 
 ### Added
@@ -704,6 +1243,16 @@ language the reader wants. The bilingual rule the monorepo applies to
   rule and keeps why.
 
 ### Changed
+
+- **A new edition of the Terms and the Privacy Policy is posted on 2027-01-02
+  and takes effect on 2027-02-01.** Both are at
+  https://memgineering.com/terms and https://memgineering.com/privacy, in Korean
+  and English, and from 2027-01-02 each page shows the edition now in force
+  beside the new one. The new edition adds ChatGPT (OpenAI) as a chat app that
+  can be connected, with the same two consents as the other chat apps
+  (provision to a third party, and transfer abroad); the Terms' articles do not
+  change. An account can be deleted before or after 2027-02-01 (`memgineering
+  delete-account`, or email support@memgineering.com).
 
 - **`init --areas` makes the new brain this machine's default**, over an old
   folder brain that was; the old one stays linked and is brought in during
