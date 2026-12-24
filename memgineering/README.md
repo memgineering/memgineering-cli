@@ -77,6 +77,25 @@ installed with `npm i -g memgineering` is updated with that (or by itself where 
 installed it, unless it ran with auto-update off); when their versions differ, a session names
 the one to update in its first lines, once a day.
 
+**What happens to a conversation.** The end-of-conversation hook is on where the plugin is installed
+(on Codex, once you trust its hooks), and where `memgineering setup` has added it to Claude Code or
+Codex: at a terminal `setup` asks you a hook question, and when an AI agent runs it or `setup --web`
+runs with nobody to ask, the hook is on unless the answer is `--hook off`, and `setup` says so. When
+a conversation ends, the hook reduces it to what you said and the answer each turn ended with, with secrets masked. In a folder brain, and in an account brain whose
+account has not agreed to processing by an outside AI, that text stays on this computer for 30 days by
+default and is never searched. Only when the brain is an account brain in the new layout and the account
+has separately agreed to outside AI processing (no answer counts as no) is the text sent to the hosted
+brain; if the agreement cannot be checked or sending fails, it stays here. On the hosted brain it is
+kept for organising only, never shown by recall or at session start, and deleted after 30 days. It may
+be organised by an outside AI service only while the server's organising is running; where it is not,
+the text is deleted without being processed. Nothing is kept for a folder you excluded, for a
+conversation in which you told your AI "don't record this" (it runs `memgineering stop-recording`),
+or for a brain still in the old layout. To exclude a folder, run
+`memgineering settings exclude-folder <path>`; to take the agreement back,
+`memgineering settings consent outside-ai withdraw`. To remove the hook itself, remove each copy: `memgineering setup --agent --no-login --hook off` removes the hooks
+`setup` added and leaves the plugin's, and uninstalling the plugin removes the plugin's and leaves
+`setup`'s; with both in one tool, do both.
+
 ## What it does
 
 ```bash
@@ -147,8 +166,8 @@ away.
   anything first. In a brain in the new layout (the ten areas setup makes) the
   words are a list in the never-store note of the AI rules area:
   `import --never-store "health, hospital"` adds to it, and you take a word off
-  by deleting its line there. A rule there is a note in the AI rules area too,
-  not a `remember` flag. In a brain in the old layout,
+  by deleting its line there. A rule there is a note in the AI rules area:
+  `remember "…" --rule` writes it. In a brain in the old layout,
   `remember "…" --never-store "health, hospital"` records the boundary in your
   own words; widen it one word at a time with `revise --never-store-add`, and
   retire the declaration to lift it.
@@ -221,8 +240,8 @@ automatically when a Claude Code session starts.
 |                                     |                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------ |
 | `setup-state`                       | the setup steps, in order — where a new brain starts                     |
-| `init <path> --areas`               | a new brain on this computer, in ten areas                               |
-| `link <path>` · `init <path>`       | the old layout — only on a computer that already keeps a brain in it     |
+| `init <path>`                       | a new brain on this computer, in ten areas                               |
+| `link <path>`                       | the old layout — only on a computer that already keeps a brain in it     |
 | `onboard`                           | what to ask so an old-layout brain knows who it belongs to               |
 | `use [brain]`                       | bind this folder — or, with `--brain`, point the machine at a hosted one |
 | `unlink` · `reindex` · `sync-rules` | brain housekeeping                                                       |

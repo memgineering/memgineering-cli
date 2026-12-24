@@ -64,10 +64,26 @@ that is a proposal — `propose reclassify` — not a rewrite; see
 
 A brain `setup` makes has ten fixed areas (`resurface --json` says
 `layout_version: 2`, and an ordinary `remember` answers `Saved to today's
-note`). There `remember` refuses `--rule` — and `--never-store`, `--kind`,
-`--scope` — with nothing written. Do NOT run it again without the flag: that
-saves the decision as a line of today's daily note, which binds nothing. A rule
-in this layout is a note in the AI rules area, in the person's words:
+note`). A rule in this layout is a note in the AI rules area, and `remember --rule`
+writes one, named after its own first words, and every rule is a note of its own: one
+that opens like another gets a name ending in a short mark. The same rule said again
+answers `Already a rule` and writes nothing while it binds everywhere; once retired
+or bound to one project it is written anew. A rule you put in with `import --name`
+is not looked for: check `rules` first. It answers `Saved as a rule`:
+
+```
+memgineering remember "No new work goes out on a Friday" --rule --dictated \
+  --reason "they have said it twice and it keeps getting missed"
+```
+
+- `--dictated` when they said it; without it the rule is kept as your own text.
+- It binds everywhere. In a project's folder the answer names the `rescope` command
+  that makes it that project's.
+- With `--scope`, `--kind` or `--never-store` beside it the command is refused,
+  nothing written. Do NOT run it again without the flag `--rule`:
+  that saves the decision as a line of today's daily note, which binds nothing.
+
+To choose the note yourself — a name, or several related rules in one:
 
 ```
 memgineering import --text "No new work goes out on a Friday" --area ai-rules \

@@ -184,7 +184,11 @@ Every refusal carries a code and a next step. The ones worth recognising:
 | `unsafe_package_config`        | the package emitted something we will not write           |
 | `not_found`                    | check the identifier with `registry search`               |
 
-None of them is fixed by running the same command again.
+None of them is fixed by running the same command again. One refusal outside the table is: an
+`invalid_input` that says `installed <package> … but could not record it`. Another `memgineering`
+process held the install record, the files are already written, and the same `registry pull` writes
+them again and records them (a dependency tree that was refused part-way is finished the same way).
+Until then the record of that install is as it was before the command.
 
 ## Attribution
 

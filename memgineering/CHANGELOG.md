@@ -9,6 +9,113 @@ upgrade and by agents summarising a release, and both re-render it in whatever
 language the reader wants. The bilingual rule the monorepo applies to
 `@rayul/kordis` does not extend here.
 
+## [0.32.0] — 2026-12-24
+
+### Changed
+
+- **`memgineering init <folder>` makes a brain on a new computer, as `--help`
+  shows it.** It was refused there unless `--areas` was added. It now makes the
+  ten areas, named in the terminal's language (Korean, otherwise English);
+  `--locale` chooses, with or without `--areas`. `init --areas` without
+  `--locale` used to name them in English everywhere; on a Korean terminal it
+  now names them in Korean. On a computer that already
+  keeps a brain in the old layout the bare command does what it did.
+- **`memgineering remember "…" --rule` saves the rule in a brain in the ten
+  areas.** It was refused with a longer `import` command that does the same, so
+  an agent that stopped there left the rule unsaved. It now writes a note in the
+  AI rules area, named after the rule's first words, on a folder brain and on an
+  account brain. It binds everywhere; in a project's folder the answer names the command
+  that makes it that project's. `--dictated` keeps it as the person's words. The
+  never-store list and the brain's permissions hold for it as for every save.
+  Every rule is a note of its own, so each can be retired or moved alone: when a
+  note of that name holds anything else, the name ends in a short mark of the
+  rule's text. The same rule said again this way writes nothing while it binds
+  everywhere; once it was retired or bound to one project, it is written anew. A
+  rule kept under a name you chose (`import --name`) is not looked for.
+- **The package README and the plugin README now say what happens to a
+  conversation.** At the end of a conversation the hook keeps what you said and
+  each turn's final answer, secrets masked. It stays on this computer for 30
+  days by default and is never searched, unless the brain is an account brain
+  in the new layout whose account separately agreed to outside AI processing:
+  then it is sent to the hosted brain, where it is kept for organising only and
+  deleted after 30 days. Nothing is kept for an excluded folder, after "don't
+  record this", or for a brain in the old layout. Both READMEs say how the hook
+  comes to be on and which step removes which copy of it. No behaviour
+  changed.
+
+### Fixed
+
+- **A new install no longer reports two high-severity vulnerabilities.** Both
+  were one: `zod` 3, which this package checks files and answers with, and which
+  can be made to use a great deal of memory by one long invalid list
+  (GHSA-mrhx-c7xc-m3w5). It now uses `zod` 4.6.7 or later. The words after a
+  field's name in some refusals are new ("Invalid input: expected string,
+  received undefined"), a web address in a package's frontmatter loses the
+  spaces around it instead of keeping them or being refused for them, and an
+  emoji counts as one character of a length limit, not two. Each command starts
+  about 0.03 to 0.05 s later than before.
+- **The plugin's `memgineering` command no longer looks in a `PATH` entry that
+  is not a full folder path.** An entry such as `.`, `./node_modules/.bin` or an
+  empty one means a different folder in every working folder. The command's
+  launcher now takes the `memgineering` it runs, the `node` it starts and the
+  few small programs it uses itself (`dirname`, `readlink`, `head`, `grep`,
+  `basename`) only from folders given by their full path, and uses the plugin's
+  own copy when it finds no `memgineering`. The program it starts still gets
+  your `PATH` exactly as you had it (and none when you had none). The plugin's
+  guide hook, its before-edit guard and its two Codex scripts still use a few
+  system programs (`mktemp`, `cat`, `rm` and similar) through the `PATH` they
+  are started with, and the session-page hook and the before-edit guard still
+  read a `*`, `?` or `[` in a `PATH` entry as a pattern when they look for the
+  command; that is not changed here.
+- **Two memgineering processes can no longer both be inside a write to the
+  same folder brain, or both change the install record.** The lock they shared
+  took a lock it could not read (one another process had created a moment ago
+  and not yet filled in) for a dead one, took it over with a plain write, and
+  deleted it on the way out whoever held it by then. Two writes to one brain
+  could then interleave, after which the note, the ledger and the index
+  disagree and a later `undo` finds a ledger line that no longer describes the
+  note; two `registry pull`s could both read the install record and the later
+  write dropped the earlier one's entry, so `registry outdated` quietly stopped
+  listing that package. Both locks now use the rule the hook files' lock and the
+  credentials lock already had.
+- **What changes when a write is refused.** A process that died holding the
+  lock now makes the next writers wait about a minute instead of passing at
+  once; the refusal says so, and its hint says to run the same command again.
+  A brain write that runs longer than that keeps its lock for up to five
+  minutes. When the folder the lock
+  lives in cannot be written or made, a brain write now ends with
+  `filesystem_error` and a hint, where it ended with the bare system error and
+  no hint; when the disk has no space left the hint says so, and that the empty
+  lock file it left clears itself within about a minute.
+- **A `registry pull` whose record is refused says what happened.** It writes
+  the package's files and then records the install; when another process holds
+  the install record, the refusal said only that a write was in progress. It
+  now says the files are written and the record of the install was not updated,
+  and to run the same command again: that writes the same files again, records
+  them, and finishes a dependency tree that was refused part-way (checked for a
+  skill, a hook, an MCP server and project rules). `memgineering-installing`
+  says the same.
+- **Released and current memgineering side by side.** A lock a current process
+  holds reads as a live lock to a released one, so it refuses instead of
+  walking in. The released code still takes any lock after a minute by the time
+  written inside it, takes one whose process is gone at once, and removes
+  whatever lock is there when it leaves, so the guarantee is whole only once
+  every process on the machine is current.
+
+### Agent guidance
+
+Restart the agent session after upgrading to pick up the new text.
+
+- The hub, `memgineering-rules`, `memgineering-writing` and `memgineering-memory`:
+  a rule goes in with `remember "…" --rule` in either layout, with `--dictated`
+  when the person said it; done is `Saved as a rule`, and `Already a rule` means
+  it was there and nothing was written. Never drop `--rule` to get a refused
+  command through.
+- `memgineering-setup`: a new brain in a folder is
+  `memgineering init <empty-folder> --locale <ko|en>`, without `--areas`.
+- `memgineering-installing`: what to do when a `registry pull` wrote the files and
+  could not record the install.
+
 ## [0.31.0] — 2026-12-21
 
 ### Added

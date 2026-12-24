@@ -705,7 +705,7 @@ var init_schema = __esm({
        * back to the adapter that issued it rather than reading inside. Typing it
        * here would be the engine learning one backend's internals.
        */
-      sourceRevision: z.unknown(),
+      sourceRevision: z.unknown().optional(),
       mapping: MappingModeSchema,
       /** Field-level provenance needed before scope may lower a semantic threshold. */
       scopeSource: ScopeSourceSchema.optional()
@@ -2246,7 +2246,7 @@ var init_cache_io = __esm({
     POLICY_VERSION = 1;
     CacheEntrySchema = z2.object({
       path: z2.string().min(1),
-      revision: z2.unknown(),
+      revision: z2.unknown().optional(),
       memory: MemorySchema,
       /** Author-written claims. Empty unless the note declared one. */
       claims: z2.array(ClaimSchema).default([]),
@@ -3584,11 +3584,14 @@ var UuidSchema, IsoDateTimeSchema, UsernameSchema, SlugSchema, FullSlugSchema, S
 var init_primitives = __esm({
   "../../packages/contracts/src/primitives.ts"() {
     "use strict";
-    UuidSchema = z3.string().uuid();
+    UuidSchema = z3.guid("Invalid UUID");
     IsoDateTimeSchema = z3.string().datetime({ offset: true });
     UsernameSchema = z3.string().min(3).max(32).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "username must be lowercase alphanumeric with single hyphens");
     SlugSchema = z3.string().min(1).max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "slug must be lowercase alphanumeric with single hyphens");
-    FullSlugSchema = z3.string().min(5).max(128).regex(/^[a-z0-9](-?[a-z0-9])*\/[a-z0-9](-?[a-z0-9])*$/, "full_slug must match {username}/{slug}");
+    FullSlugSchema = z3.string().min(5).max(128).regex(
+      /^[a-z0-9](-?[a-z0-9])*\/[a-z0-9](-?[a-z0-9])*$/,
+      "full_slug must match {username}/{slug}"
+    );
     SemverSchema = z3.string().max(32).regex(
       // eslint-disable-next-line no-useless-escape
       /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/,
@@ -4255,7 +4258,7 @@ var init_package = __esm({
       version: SemverSchema.optional(),
       depends: z9.array(z9.string()).optional().default([]),
       recommends: z9.array(z9.string()).optional().default([]),
-      meta: z9.record(z9.unknown()).optional().default({})
+      meta: z9.record(z9.string(), z9.unknown()).optional().default({})
     });
     PackageSummarySchema = z9.object({
       full_slug: FullSlugSchema,
@@ -5721,12 +5724,12 @@ var init_mcp_server = __esm({
         type: z19.literal("stdio"),
         command: z19.string().min(1),
         args: z19.array(z19.string()).optional().default([]),
-        env: z19.record(z19.string()).optional().default({})
+        env: z19.record(z19.string(), z19.string()).optional().default({})
       }),
       z19.object({
         type: z19.enum(["http", "sse"]),
         url: z19.string().url(),
-        headers: z19.record(z19.string()).optional().default({})
+        headers: z19.record(z19.string(), z19.string()).optional().default({})
       })
     ]);
     McpCapabilitiesSchema = z19.object({
@@ -5749,6 +5752,7 @@ var init_mcp_server = __esm({
       auth_notes: z19.string().optional(),
       /** Required env vars with description + whether they must be secret. */
       env_schema: z19.record(
+        z19.string(),
         z19.object({
           description: z19.string(),
           required: z19.boolean().default(true),
@@ -5839,7 +5843,7 @@ var init_hook = __esm({
       "SubagentStop",
       "Background"
     ]);
-    HookActionSchema = z22.union([
+    HookActionSchema = z22.discriminatedUnion("type", [
       z22.object({
         type: z22.literal("command"),
         command: z22.string().min(1),
@@ -5850,7 +5854,7 @@ var init_hook = __esm({
         type: z22.literal("http"),
         url: z22.string().url(),
         method: z22.enum(["GET", "POST", "PUT", "PATCH"]).default("POST"),
-        headers: z22.record(z22.string()).optional().default({}),
+        headers: z22.record(z22.string(), z22.string()).optional().default({}),
         timeout_ms: z22.number().int().positive().max(6e5).optional(),
         blocking: z22.boolean().default(false)
       })
@@ -7931,13 +7935,13 @@ var init_schema2 = __esm({
          * the backend that issued it says it means. Null for `create`, where there
          * is no prior version to be based on.
          */
-        baseRevision: z24.unknown()
+        baseRevision: z24.unknown().optional()
       }),
       createdAt: z24.string(),
       updatedAt: z24.string(),
       expiresAt: z24.string(),
       /** The revision produced by the accepted write. Null until ACCEPTED. */
-      appliedRevision: z24.unknown(),
+      appliedRevision: z24.unknown().optional(),
       history: z24.array(TransitionSchema).default([])
     }).refine(
       (p) => !(p.state === "SUBMITTED" || p.state === "NEEDS_REBASE") || p.source_excerpt !== null,
@@ -8880,7 +8884,7 @@ var init_commit = __esm({
       proposed_scope: z26.string().min(1).max(SCOPE_LIMIT).nullable().default(null),
       /** The end date `expire` writes onto the current claim. Only that action takes one. */
       proposed_valid_until: z26.string().min(1).nullable().default(null),
-      relations: ProposedRelationsSchema.default({}),
+      relations: ProposedRelationsSchema.prefault({}),
       reason: z26.string().min(1),
       /** The passage from the note that justifies this. Required to submit. */
       source_excerpt: z26.string().min(1).nullable().default(null),
@@ -11353,13 +11357,19 @@ async function readJsonState(path, schema, ownVersion, markerKey = "writtenBy") 
     return { state: "newer", raw, bytes: bytes3, why: why2, writtenBy: marker };
   return { state: "schema_mismatch", raw, bytes: bytes3, why: why2 };
 }
+function inside(schema) {
+  if (schema instanceof z29.ZodDefault || schema instanceof z29.ZodPrefault || schema instanceof z29.ZodOptional || schema instanceof z29.ZodCatch || schema instanceof z29.ZodNullable)
+    return schema.def.innerType;
+  if (schema instanceof z29.ZodPipe)
+    return schema.def.in instanceof z29.ZodTransform ? schema.def.out : schema.def.in;
+  return null;
+}
 function unwrap(schema) {
   let s = schema;
   for (; ; ) {
-    if (s instanceof z29.ZodDefault || s instanceof z29.ZodOptional || s instanceof z29.ZodCatch || s instanceof z29.ZodNullable)
-      s = s._def.innerType;
-    else if (s instanceof z29.ZodEffects) s = s._def.schema;
-    else return s;
+    const next = inside(s);
+    if (next === null) return s;
+    s = next;
   }
 }
 function mergeNode(schema, raw, parsed, next, path, ids) {
@@ -11409,7 +11419,7 @@ function mergeNode(schema, raw, parsed, next, path, ids) {
       const parsedArr = Array.isArray(parsed) ? parsed : [];
       const aligned = rawArr.length === parsedArr.length;
       const used = /* @__PURE__ */ new Set();
-      const element = inner._def.type;
+      const element = inner.element;
       return next.map((entry2) => {
         const id = identity(entry2);
         const at2 = parsedArr.findIndex((p, i) => !used.has(i) && identity(p) === id);
@@ -11842,7 +11852,7 @@ var init_config = __esm({
          * unreadable is the default.
          */
         sessionContextTokens: z30.number().int().positive().optional().catch(void 0)
-      }).default({ autoUpdate: "on" }),
+      }).prefault({ autoUpdate: "on" }),
       /**
        * The highest release that has saved this file. It lets a reader tell a file it cannot parse because a NEWER release
        * wrote it from one that is merely damaged. Optional, and losing it is harmless: every release already out ignores it
@@ -11870,6 +11880,17 @@ ${String(entry2?.id ?? "")}`
 import { randomUUID as randomUUID2 } from "crypto";
 import { readdir as readdir3, readFile as readFile5, stat as stat3, unlink, utimes, writeFile as writeFile5 } from "fs/promises";
 import { basename as basename2, dirname as dirname4, join as join9 } from "path";
+function pidOfLock(content) {
+  try {
+    const parsed = JSON.parse(content);
+    if (parsed !== null && typeof parsed === "object") {
+      return typeof parsed.pid === "number" && Number.isInteger(parsed.pid) ? parsed.pid : null;
+    }
+  } catch {
+  }
+  const digits = /^(\d+)-/.exec(content);
+  return digits === null ? null : Number(digits[1]);
+}
 async function lockIsHeld(path) {
   const held = await lockHolder(path);
   return held !== null && held.ageMs <= staleMs;
@@ -11886,7 +11907,7 @@ async function unlinkIfStill(path, token) {
   const now = await readFile5(path, "utf8").catch(() => null);
   if (now === token) await unlink(path).catch(() => void 0);
 }
-async function takeOver(path, dead) {
+async function takeOver(path, dead, deadAfter) {
   const takeoverPath = `${path}.takeover`;
   try {
     await writeFile5(takeoverPath, "", { flag: "wx", mode: 384 });
@@ -11896,14 +11917,14 @@ async function takeOver(path, dead) {
         (info) => Date.now() - info.mtimeMs,
         () => null
       );
-      if (age !== null && age > staleMs) await unlink(takeoverPath).catch(() => void 0);
+      if (age !== null && age > deadAfter) await unlink(takeoverPath).catch(() => void 0);
       return false;
     }
     throw notMade(path, err);
   }
   try {
     const held = await lockHolder(path);
-    if (held !== null && held.token === dead && held.ageMs > staleMs) {
+    if (held !== null && held.token === dead && held.ageMs > deadAfter) {
       await unlink(path).catch(() => void 0);
     }
     return true;
@@ -11911,10 +11932,12 @@ async function takeOver(path, dead) {
     await unlink(takeoverPath).catch(() => void 0);
   }
 }
-async function withPathLock(path, fn, waitMs = 0, keepFresh = false) {
-  const token = `${process.pid}-${randomUUID2()}`;
+async function withPathLock(path, fn, waitMs = 0, keepFresh = false, opts = {}) {
+  const deadAfter = opts.staleMs ?? staleMs;
   const deadline = Date.now() + waitMs;
+  let token = "";
   for (let vanished = 0; ; ) {
+    token = opts.token?.() ?? `${process.pid}-${randomUUID2()}`;
     try {
       await writeFile5(path, token, { flag: "wx", mode: 384 });
       break;
@@ -11927,14 +11950,14 @@ async function withPathLock(path, fn, waitMs = 0, keepFresh = false) {
       if (vanished > 20) return null;
       continue;
     }
-    if (held.ageMs > staleMs && await takeOver(path, held.token)) continue;
+    if (held.ageMs > deadAfter && await takeOver(path, held.token, deadAfter)) continue;
     if (Date.now() >= deadline) return null;
     await new Promise((r) => setTimeout(r, 50));
   }
   const startedAt = Date.now();
   const beat = keepFresh ? setInterval(() => {
     void (async () => {
-      if (Date.now() - startedAt > heartbeatLimitMs) {
+      if (Date.now() - startedAt > (opts.heartbeatLimitMs ?? heartbeatLimitMs)) {
         if (beat !== null) clearInterval(beat);
         return;
       }
@@ -11964,23 +11987,26 @@ async function clearStaleTemps(path) {
     })
   );
 }
-var LockNotMadeError, notMade, whenLockNotMade, STALE_LOCK_MS, staleMs, heartbeatMs, HEARTBEAT_LIMIT_MS, heartbeatLimitMs;
+var NO_SPACE, LockNotMadeError, notMade, lockNotMade, whenLockNotMade, STALE_LOCK_MS, staleMs, heartbeatMs, HEARTBEAT_LIMIT_MS, heartbeatLimitMs;
 var init_path_lock = __esm({
   "src/lib/path-lock.ts"() {
     "use strict";
     init_errors();
+    NO_SPACE = /* @__PURE__ */ new Set(["ENOSPC", "EDQUOT", "EFBIG"]);
     LockNotMadeError = class extends MemgError {
       constructor(path, cause) {
+        const noSpace = systemCodesOf(cause).some((code) => NO_SPACE.has(code));
         super({
           code: "filesystem_error",
           message: `could not write in ${dirname4(path)}: ${cause instanceof Error ? cause.message : String(cause)}`,
-          hint: "Make that folder writable for this user, then run the same command again.",
+          hint: noSpace ? `There is no space left to write in ${dirname4(path)}: free some, then run the same command again. A lock file this left empty clears itself within about a minute of being made.` : "Make that folder writable for this user, then run the same command again.",
           cause
         });
         this.name = "LockNotMadeError";
       }
     };
     notMade = (path, cause) => new LockNotMadeError(path, cause);
+    lockNotMade = notMade;
     whenLockNotMade = (instead) => (err) => {
       if (err instanceof LockNotMadeError) return instead();
       throw err;
@@ -13341,53 +13367,51 @@ var init_archive = __esm({
 });
 
 // src/lib/lock.ts
-import { mkdir as mkdir9, readFile as readFile15, rm as rm8, writeFile as writeFile10 } from "fs/promises";
+import { randomUUID as randomUUID3 } from "crypto";
+import { mkdir as mkdir9, readFile as readFile15 } from "fs/promises";
 import { join as join18 } from "path";
 function lockPath(vaultRoot) {
   return join18(stateDirFor(vaultRoot), "write.lock");
 }
-function holderIsGone(pid) {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (err) {
-    return err.code !== "EPERM";
-  }
+function tokenText() {
+  return JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString(), token: randomUUID3() });
 }
 async function withWriteLock(vaultRoot, fn) {
   await refuseFolderArchive(vaultRoot);
-  return withFileLock(lockPath(vaultRoot), stateDirFor(vaultRoot), fn);
+  return withRefusingLock(lockPath(vaultRoot), stateDirFor(vaultRoot), fn, { keepFresh: true });
 }
 async function withArchiveMarkerLock(vaultRoot, fn) {
-  return withFileLock(lockPath(vaultRoot), stateDirFor(vaultRoot), fn);
+  return withRefusingLock(lockPath(vaultRoot), stateDirFor(vaultRoot), fn, { keepFresh: true });
 }
-async function withFileLock(path, dir, fn) {
-  await mkdir9(dir, { recursive: true });
-  try {
-    await writeFile10(path, JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString() }), {
-      encoding: "utf8",
-      flag: "wx"
-    });
-  } catch (err) {
-    if (err.code !== "EEXIST") throw err;
-    const existing = await readLock(path);
-    const stale = existing === null || holderIsGone(existing.pid) || Date.now() - Date.parse(existing.at) > STALE_MS;
-    if (!stale) {
-      throw memgError(
-        "invalid_input",
-        `${BUSY} (pid ${existing.pid})`,
-        "Wait for it to finish, or if that process is gone, the lock clears itself within a minute."
-      );
+async function withRefusingLock(path, dir, fn, opts = {}) {
+  await mkdir9(dir, { recursive: true }).catch((err) => {
+    throw lockNotMade(path, err);
+  });
+  let ran = false;
+  const keepFresh = opts.keepFresh === true;
+  const answer = await withPathLock(
+    path,
+    async () => {
+      ran = true;
+      return fn();
+    },
+    0,
+    keepFresh,
+    {
+      token: tokenText,
+      staleMs: staleMs2,
+      ...keepFresh ? { heartbeatLimitMs: heartbeatLimitMs2 } : {}
     }
-    await writeFile10(path, JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString() }), {
-      encoding: "utf8"
-    });
+  );
+  if (!ran) {
+    const pid = pidOfLock(await readFile15(path, "utf8").catch(() => ""));
+    throw memgError(
+      "invalid_input",
+      pid === null ? BUSY : `${BUSY} (pid ${pid})`,
+      "Wait for it to finish, then run the same command again. If that process is gone, its lock clears itself about a minute after it was last touched, and a process that dies while taking such a lock over can add another minute each time."
+    );
   }
-  try {
-    return await fn();
-  } finally {
-    await rm8(path, { force: true });
-  }
+  return answer;
 }
 function isWriteInProgress(err) {
   return err instanceof MemgError && err.code === "invalid_input" && err.message.startsWith(BUSY);
@@ -13403,25 +13427,18 @@ async function waitingForWriteLock(fn, opts = {}) {
     }
   }
 }
-async function readLock(path) {
-  try {
-    const parsed = JSON.parse(await readFile15(path, "utf8"));
-    if (typeof parsed.pid === "number" && typeof parsed.at === "string") {
-      return { pid: parsed.pid, at: parsed.at };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-var STALE_MS, BUSY;
+var WRITE_LOCK_STALE_MS, WRITE_LOCK_HEARTBEAT_LIMIT_MS, staleMs2, heartbeatLimitMs2, BUSY;
 var init_lock = __esm({
   "src/lib/lock.ts"() {
     "use strict";
     init_errors();
     init_ledger();
     init_archive();
-    STALE_MS = 6e4;
+    init_path_lock();
+    WRITE_LOCK_STALE_MS = 6e4;
+    WRITE_LOCK_HEARTBEAT_LIMIT_MS = 3e5;
+    staleMs2 = WRITE_LOCK_STALE_MS;
+    heartbeatLimitMs2 = WRITE_LOCK_HEARTBEAT_LIMIT_MS;
     BUSY = "another memgineering write is in progress";
   }
 });
@@ -13480,8 +13497,8 @@ var init_setup_state = __esm({
 });
 
 // src/lib/setup-progress.ts
-import { createHash as createHash10, randomUUID as randomUUID4 } from "crypto";
-import { link as link2, lstat as lstat7, mkdir as mkdir13, readFile as readFile26, unlink as unlink5, writeFile as writeFile13 } from "fs/promises";
+import { createHash as createHash10, randomUUID as randomUUID5 } from "crypto";
+import { link as link2, lstat as lstat7, mkdir as mkdir13, readFile as readFile26, unlink as unlink5, writeFile as writeFile12 } from "fs/promises";
 import { dirname as dirname12, join as join30 } from "path";
 function isSetupStep(value) {
   return typeof value === "string" && SETUP_STEPS.includes(value);
@@ -13519,11 +13536,11 @@ async function computerId() {
     (err) => err?.code === "ENOENT" ? null : ""
   );
   if (existing !== null && valid(existing)) return existing.trim();
-  const id = randomUUID4();
+  const id = randomUUID5();
   await mkdir13(dirname12(path), { recursive: true, mode: 448 });
   if (existing === null) {
     try {
-      await writeFile13(path, `${id}
+      await writeFile12(path, `${id}
 `, { encoding: "utf8", mode: 384, flag: "wx" });
       return id;
     } catch (err) {
@@ -14177,6 +14194,978 @@ var init_setup_progress2 = __esm({
   }
 });
 
+// src/lib/other-tools-record.ts
+import { createHash as createHash12 } from "crypto";
+import { mkdir as mkdir15, realpath as realpath5 } from "fs/promises";
+import { join as join33 } from "path";
+import { z as z38 } from "zod";
+function toolNameProblem(name) {
+  if (!NAME_PATTERN.test(name) || name.length > NAME_LONGEST)
+    return "it is not a plain lowercase name";
+  if (BUILT_IN_TOOL_NAMES.includes(name)) return "it is the name of a tool setup writes on its own";
+  return null;
+}
+function otherToolsPath() {
+  return join33(brandHome(), OTHER_TOOLS_FILE);
+}
+function toolsOf(read) {
+  return read.state === "unusable" ? null : read.tools;
+}
+function keptLine(kept) {
+  if (kept.length === 0) return null;
+  const names = kept.map((k) => k.name ?? "(no name)").join(", ");
+  return `${kept.length} entr${kept.length === 1 ? "y" : "ies"} in ${otherToolsPath()} ${kept.length === 1 ? "is" : "are"} kept as written and not managed (${names}): ${kept.length === 1 ? "it cannot" : "they cannot"} be read as a tool this release manages, or ${kept.length === 1 ? "repeats" : "repeat"} a name already recorded. ${kept.length === 1 ? "Its" : "Their"} instruction file stays out of what \`cleanup\` offers and \`survey\` counts.`;
+}
+function forgettingLine(forgetting) {
+  if (forgetting.length === 0) return null;
+  const names = forgetting.map((t) => t.name).join(", ");
+  const first = forgetting[0]?.name ?? "<name>";
+  return `Forgetting ${names} was started and not finished: it is marked in ${otherToolsPath()}, and setup leaves ${forgetting.length === 1 ? "that tool" : "those tools"} alone until it is. Run \`memgineering setup --agent --no-login --forget-other-tool ${shellWord(first)}\` to finish it.`;
+}
+function classify(raw) {
+  const tools = [];
+  const forgetting = [];
+  const kept = [];
+  const seen = /* @__PURE__ */ new Set();
+  const fileOf2 = (entry2) => isRecord3(entry2) && typeof entry2["file"] === "string" && entry2["file"] !== "" ? entry2["file"] : null;
+  const nameOf3 = (entry2) => isRecord3(entry2) && typeof entry2["name"] === "string" ? entry2["name"] : null;
+  for (const entry2 of raw) {
+    const parsed = OtherToolSchema.safeParse(entry2);
+    if (!parsed.success) {
+      kept.push({ why: "unreadable", name: nameOf3(entry2), file: fileOf2(entry2) });
+      continue;
+    }
+    const tool = parsed.data;
+    if (toolNameProblem(tool.name) !== null) {
+      kept.push({ why: "name_rule", name: tool.name, file: tool.file });
+      continue;
+    }
+    if (seen.has(tool.name)) {
+      kept.push({ why: "duplicate", name: tool.name, file: tool.file });
+      continue;
+    }
+    seen.add(tool.name);
+    if (tool.forgetting === true) {
+      forgetting.push(tool);
+      continue;
+    }
+    const { lead, ...rest } = tool;
+    tools.push(lead !== void 0 && LEADS.includes(lead) ? tool : rest);
+  }
+  return { tools, kept, forgetting };
+}
+function newerStep() {
+  return `Ask the person before updating, because an update installs software: if they agree, run \`memgineering update\` or ${updateWordsFor(CHEAP_UPDATE_STEP)}, then try again.`;
+}
+function problemOf2(read, path) {
+  if (read.state === "unreadable") {
+    const line3 = `memgineering could not read the record of tools added with --other-tool (${path}): ${read.why}. Nothing was changed, and no tool is treated as unmanaged.`;
+    const step2 = `Make ${shellWord(path)} readable by this account (ls -l shows its mode) or let its cloud folder download it, then run the command again. Do not delete it.`;
+    return {
+      state: "unreadable",
+      code: "other_tools_record_unreadable",
+      why: read.why,
+      path,
+      line: line3,
+      step: step2,
+      words: `${line3} ${step2}`
+    };
+  }
+  if (read.state === "newer") {
+    const line3 = `memgineering could not read the record of tools added with --other-tool (${path}): release ${read.writtenBy} of memgineering wrote it, which is newer than this copy (${VERSION}), in a shape this copy cannot read. Nothing was changed, and no tool is treated as unmanaged.`;
+    return {
+      state: "newer",
+      code: "other_tools_record_from_newer_release",
+      why: `release ${read.writtenBy} wrote it, newer than this copy (${VERSION})`,
+      path,
+      line: line3,
+      step: newerStep(),
+      words: `${line3} ${newerStep()}`
+    };
+  }
+  const line2 = `memgineering could not read the record of tools added with --other-tool (${path}): ${read.why}. Nothing was changed, and no tool is treated as unmanaged.`;
+  const aside = `${path}.kept-${createHash12("sha256").update(read.bytes).digest("hex").slice(0, 12)}`;
+  const step = `Ask the person. Either mend the file by hand, or start the record again: move it aside with \`mv -- ${shellWord(path)} ${shellWord(aside)}\` (a name made from the file's content, so an earlier kept file is never overwritten), then \`memgineering setup --agent --dry-run --json\` lists the instruction files setup wrote in \`unclaimed_guides\`; for each tool run \`memgineering setup --agent --no-login --other-tool <name> --guide-file <the file>\`.`;
+  return {
+    state: read.state,
+    code: "other_tools_record_damaged",
+    why: read.why,
+    path,
+    line: line2,
+    step,
+    words: `${line2} ${step}`
+  };
+}
+function skippedLine(problem) {
+  return `memgineering skipped the tools added with --other-tool: it could not read the record of them (${problem.path}): ${problem.why}. Their files were left as they are, and the rest of the run was done. ${problem.step}`;
+}
+function recordRefusal(problem) {
+  return new MemgError({
+    code: problem.code,
+    message: `nothing was done: ${problem.line}`,
+    hint: problem.step
+  });
+}
+async function readOtherTools() {
+  const path = otherToolsPath();
+  const read = await readJsonState(path, RecordSchema, VERSION);
+  if (read.state === "absent") return { state: "absent", tools: [], kept: [], forgetting: [] };
+  if (read.state === "ok") {
+    const entries = read.parsed.tools;
+    return { state: "ok", ...classify(entries) };
+  }
+  return { state: "unusable", problem: problemOf2(read, path) };
+}
+async function saveOtherTools(tools, opts = {}) {
+  const path = otherToolsPath();
+  const read = await readJsonState(path, RecordSchema, VERSION);
+  if (read.state !== "absent" && read.state !== "ok") throw recordRefusal(problemOf2(read, path));
+  const marker = higherRelease(read.state === "ok" ? markerOf(read.raw) : null, VERSION);
+  const wanted = new Map(tools.map((t) => [t.name, t]));
+  const rawEntries = read.state === "ok" ? read.parsed.tools : [];
+  const used = /* @__PURE__ */ new Set();
+  const next = [];
+  for (const entry2 of rawEntries) {
+    const parsed = OtherToolSchema.safeParse(entry2);
+    const name = parsed.success ? parsed.data.name : null;
+    const managed = name !== null && toolNameProblem(name) === null && !used.has(name);
+    if (!managed || name === null) {
+      next.push(entry2);
+      continue;
+    }
+    used.add(name);
+    const want = wanted.get(name);
+    if (opts.drop?.includes(name) === true) continue;
+    if (want === void 0 && parsed.success && parsed.data.forgetting === true) {
+      next.push(entry2);
+      continue;
+    }
+    if (want === void 0) continue;
+    const unknown2 = Object.fromEntries(
+      Object.entries(entry2).filter(([k]) => !KNOWN.includes(k))
+    );
+    next.push({ ...unknown2, ...want });
+  }
+  for (const tool of tools) if (!used.has(tool.name)) next.push(tool);
+  if (read.state === "absent" && next.length === 0) return;
+  const body = JSON.parse(JSON.stringify({ writtenBy: marker, tools: next }));
+  const out = read.state === "ok" ? mergeKeepingRaw({
+    schema: RecordSchema,
+    raw: read.raw,
+    parsed: read.parsed,
+    next: body,
+    identities: IDENTITIES2
+  }) : freshWrite(body);
+  await mkdir15(brandHome(), { recursive: true });
+  await writeThenRename(path, `${JSON.stringify(out, null, 2)}
+`);
+}
+async function managedGuidePaths(read) {
+  if (read.state === "unusable") return null;
+  const files2 = [
+    ...read.tools.map((t) => t.file),
+    ...read.forgetting.map((t) => t.file),
+    ...read.kept.flatMap((k) => k.file === null ? [] : [k.file])
+  ];
+  const out = [];
+  for (const file of files2) {
+    out.push(file);
+    const real = await realpath5(file).catch(() => null);
+    if (real !== null && real !== file) out.push(real);
+  }
+  return out;
+}
+var OTHER_TOOLS_FILE, OtherToolSchema, BUILT_IN_TOOL_NAMES, NAME_PATTERN, NAME_LONGEST, RecordSchema, KNOWN, IDENTITIES2, recordPathForMessages, LEADS;
+var init_other_tools_record = __esm({
+  "src/lib/other-tools-record.ts"() {
+    "use strict";
+    init_atomic();
+    init_brand();
+    init_errors();
+    init_version();
+    init_guarded_json();
+    init_config_words();
+    init_plugin_runtime();
+    init_shell_quote();
+    OTHER_TOOLS_FILE = "other-tools.json";
+    OtherToolSchema = z38.object({
+      name: z38.string().min(1),
+      /** The instruction file the guide block lives in. */
+      file: z38.string().min(1),
+      /** Where the sub-skills were copied. */
+      skillsDir: z38.string().min(1),
+      addedAt: z38.string(),
+      /**
+       * What setup put between the person's text and the block when it first added it (nothing, a newline, or a blank
+       * line), so taking the block out gives the file back byte for byte. Absent in a record made without it.
+       */
+      lead: z38.string().optional(),
+      /**
+       * Set while a forget is under way: the entry is marked first and removed last, so a forget that stops partway can be
+       * finished by running it again, and nothing else (a plain setup, the refresh, the upkeep) takes the tool up again.
+       */
+      forgetting: z38.boolean().optional()
+    });
+    BUILT_IN_TOOL_NAMES = ["claude", "codex", "gemini", "grok"];
+    NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
+    NAME_LONGEST = 32;
+    RecordSchema = z38.object({
+      writtenBy: z38.string().optional().catch(void 0),
+      tools: z38.array(z38.unknown()).default([])
+    });
+    KNOWN = Object.keys(OtherToolSchema.shape);
+    IDENTITIES2 = {
+      tools: (entry2) => isRecord3(entry2) && typeof entry2["name"] === "string" ? entry2["name"] : ""
+    };
+    recordPathForMessages = () => otherToolsPath();
+    LEADS = ["", "\n", "\n\n"];
+  }
+});
+
+// src/lib/conversation-archive.ts
+import { createHash as createHash13 } from "crypto";
+import { mkdir as mkdir16, readFile as readFile32, readdir as readdir12, rm as rm11, stat as stat10 } from "fs/promises";
+import { join as join34, win32 } from "path";
+import { z as z39 } from "zod";
+async function conversationRetentionDays() {
+  return (await loadConfig()).system.conversationRetentionDays ?? CONVERSATION_RETENTION_DAYS;
+}
+function keptFor(entryBrain, want) {
+  if (want.brain === void 0) return true;
+  if (entryBrain === want.brain) return true;
+  return typeof want.legacyName === "string" && entryBrain === want.legacyName && !isKeyShaped(want.legacyName);
+}
+function conversationArchiveDir() {
+  return join34(brandHome(), "conversations");
+}
+async function archiveConversation(input) {
+  if (typeof input.text !== "string" || input.text.trim() === "") {
+    throw memgError(
+      "invalid_input",
+      "there is no conversation text to keep",
+      "Pass the shortened conversation \u2014 the user messages and the final answers \u2014 as text. An empty one is not stored."
+    );
+  }
+  const id = input.ref === void 0 ? newId() : idFromRef(input.ref);
+  if (input.ref !== void 0) {
+    let kept = null;
+    try {
+      const parsed = EntrySchema2.safeParse(JSON.parse(await readFile32(fileOf(id), "utf8")));
+      kept = parsed.success ? parsed.data : null;
+    } catch {
+      kept = null;
+    }
+    if (kept !== null) {
+      const { text: _kept, ...info2 } = kept;
+      return info2;
+    }
+  }
+  const entry2 = {
+    id,
+    created_at: (input.now ?? /* @__PURE__ */ new Date()).toISOString(),
+    brain: input.brain ?? null,
+    tool: input.tool ?? null,
+    cwd: input.cwd ?? null,
+    text: input.text
+  };
+  await mkdir16(conversationArchiveDir(), { recursive: true, mode: 448 });
+  await writeThenRename(fileOf(entry2.id), `${JSON.stringify(entry2)}
+`);
+  await purgeExpiredConversations({ now: input.now ?? /* @__PURE__ */ new Date() });
+  const { text: _text, ...info } = entry2;
+  return info;
+}
+async function listConversations(opts = {}) {
+  await purgeExpiredConversations(opts);
+  const entries = await readAll();
+  return entries.filter((entry2) => keptFor(entry2.brain, opts)).map(({ text: _text, ...info }) => info);
+}
+async function readConversation(id, opts = {}) {
+  if (!/^[0-9A-Z]+$/.test(id)) return null;
+  await purgeExpiredConversations(opts);
+  try {
+    return EntrySchema2.parse(JSON.parse(await readFile32(fileOf(id), "utf8")));
+  } catch {
+    return null;
+  }
+}
+async function removeConversation(id) {
+  if (!/^[0-9A-Z]+$/.test(id)) return false;
+  try {
+    await rm11(fileOf(id));
+    return true;
+  } catch (err) {
+    if (err.code === "ENOENT") return false;
+    throw err;
+  }
+}
+async function purgeExpiredConversations(opts = {}) {
+  let usable2;
+  let period;
+  const door2 = doorReadOfThisProcess();
+  if (door2 !== null) {
+    usable2 = door2.usable;
+    period = door2.retentionDays;
+  } else {
+    const read = await readConfigFile();
+    usable2 = read.state === "ok" || read.state === "absent";
+    period = read.state === "ok" ? read.parsed.system.conversationRetentionDays : void 0;
+  }
+  if (!usable2) return 0;
+  const days = period ?? CONVERSATION_RETENTION_DAYS;
+  const cutoff = (opts.now ?? /* @__PURE__ */ new Date()).getTime() - days * DAY_MS3;
+  let names;
+  try {
+    names = await readdir12(conversationArchiveDir());
+  } catch {
+    return 0;
+  }
+  let removed = 0;
+  for (const name of names.filter((n) => n.endsWith(".json"))) {
+    const abs = join34(conversationArchiveDir(), name);
+    let created;
+    try {
+      created = Date.parse(EntrySchema2.parse(JSON.parse(await readFile32(abs, "utf8"))).created_at);
+    } catch {
+      created = NaN;
+    }
+    if (!Number.isFinite(created)) {
+      created = (await stat10(abs)).mtimeMs;
+    }
+    if (created <= cutoff) {
+      await rm11(abs, { force: true });
+      removed += 1;
+    }
+  }
+  return removed;
+}
+async function purgeExpiredQuietly(opts = {}) {
+  try {
+    await purgeExpiredConversations(opts);
+  } catch {
+  }
+}
+async function readAll() {
+  let names;
+  try {
+    names = await readdir12(conversationArchiveDir());
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const name of names.filter((n) => n.endsWith(".json"))) {
+    try {
+      out.push(
+        EntrySchema2.parse(JSON.parse(await readFile32(join34(conversationArchiveDir(), name), "utf8")))
+      );
+    } catch {
+    }
+  }
+  return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+var CONVERSATION_RETENTION_DAYS, DAY_MS3, EntrySchema2, accountArchiveKey, isKeyShaped, idFromRef, fileOf;
+var init_conversation_archive = __esm({
+  "src/lib/conversation-archive.ts"() {
+    "use strict";
+    init_atomic();
+    init_brand();
+    init_errors();
+    init_config();
+    init_ids();
+    CONVERSATION_RETENTION_DAYS = 30;
+    DAY_MS3 = 864e5;
+    EntrySchema2 = z39.object({
+      id: z39.string().min(1),
+      created_at: z39.string(),
+      /**
+       * Which brain the conversation was for: a folder brain's folder; an account
+       * brain's key ({@link accountArchiveKey}); or, in an entry kept by a version
+       * before that key, an account brain's name. Entries are never rewritten from
+       * one form to another — a name does not say whose brain it was.
+       */
+      brain: z39.string().nullable(),
+      /** The tool the conversation happened in (`claude-code`, `codex`, ...). */
+      tool: z39.string().nullable(),
+      /** The folder the conversation ran in, which a curation pass can use as context. */
+      cwd: z39.string().nullable(),
+      text: z39.string()
+    });
+    accountArchiveKey = (brain) => `account ${brain.apiUrl} ${brain.brainId}`;
+    isKeyShaped = (value) => /^account \S+ \S+$/.test(value) || win32.isAbsolute(value);
+    idFromRef = (ref2) => opaqueIdFrom(createHash13("sha256").update(ref2).digest().subarray(0, 16));
+    fileOf = (id) => join34(conversationArchiveDir(), `${id}.json`);
+  }
+});
+
+// src/lib/guidance-store.ts
+var guidance_store_exports = {};
+__export(guidance_store_exports, {
+  bearsOurText: () => bearsOurText,
+  claimGuidanceUpkeepToday: () => claimGuidanceUpkeepToday,
+  configMtimeNow: () => configMtimeNow,
+  dayOf: () => dayOf,
+  emptyLeft: () => emptyLeft,
+  hasLeft: () => hasLeft,
+  markSaid: () => markSaid,
+  mergeStore: () => mergeStore,
+  pendingLeft: () => pendingLeft,
+  readNotNow: () => readNotNow,
+  readStore: () => readStore,
+  storeOfThisMachine: () => storeOfThisMachine,
+  trustedStore: () => trustedStore,
+  withStoreLock: () => withStoreLock,
+  workerWritten: () => workerWritten,
+  writeNotNow: () => writeNotNow,
+  writeOtherFields: () => writeOtherFields,
+  writeStore: () => writeStore,
+  writeStoreDetailed: () => writeStoreDetailed
+});
+import { lstat as lstat8, mkdir as mkdir17, readFile as readFile33, stat as stat11 } from "fs/promises";
+import { join as join35 } from "path";
+import semver3 from "semver";
+function bearsOurText(onDisk, recorded, worker) {
+  return onDisk === recorded || onDisk === worker;
+}
+function workerWritten(store) {
+  const out = {};
+  for (const state of Object.values(store?.tools ?? {})) Object.assign(out, state.written);
+  return out;
+}
+function hasLeft(left) {
+  return left.untrusted || left.autoUpdateOff || left.differs.length > 0 || left.markers.length > 0 || left.links.length > 0 || left.unwritable.length > 0 || left.odd.length > 0 || left.hookFiles.length > 0 || left.failed.length > 0 || left.hookQuestion.length > 0 || left.behind.length > 0;
+}
+function pendingLeft(store) {
+  return { ...store.left, hookFiles: store.left.hookFiles.filter((f) => !store.told.includes(f)) };
+}
+function parseEffects(raw) {
+  return {
+    files: strings2(raw.files),
+    edited: strings2(raw.edited),
+    hooksAdded: strings2(raw.hooksAdded),
+    hooksRemoved: strings2(raw.hooksRemoved)
+  };
+}
+async function plainText(path) {
+  const info = await lstat8(path).catch(() => null);
+  if (info === null || !info.isFile()) return null;
+  return readFile33(path, "utf8").catch(() => null);
+}
+function parseTools(raw) {
+  const out = {};
+  if (raw === null || typeof raw !== "object") return out;
+  for (const [id, value] of Object.entries(raw)) {
+    const v = value;
+    if (v === null || typeof v !== "object") continue;
+    if (!validVersion(v.text) || !validVersion(v.hooks)) continue;
+    const written = {};
+    if (v.written !== null && typeof v.written === "object") {
+      for (const [k, h] of Object.entries(v.written)) if (typeof h === "string") written[k] = h;
+    }
+    out[id] = { text: v.text, hooks: v.hooks, written };
+  }
+  return out;
+}
+function parseOthers(raw) {
+  if (!Array.isArray(raw)) return void 0;
+  const out = [];
+  for (const e of raw) {
+    if (e === null || typeof e !== "object") continue;
+    if (typeof e.name !== "string" || !OTHER_NAME.test(e.name)) continue;
+    if (typeof e.fp !== "string" || !OTHER_FP.test(e.fp)) continue;
+    if (!validVersion(e.release)) continue;
+    if (typeof e.state !== "string" || !OTHER_STATES.includes(e.state)) continue;
+    const entry2 = {
+      name: e.name,
+      fp: e.fp,
+      release: e.release,
+      state: e.state
+    };
+    if (typeof e.code === "string" && OTHER_CODE.test(e.code)) entry2.code = e.code;
+    out.push(entry2);
+  }
+  return out;
+}
+function parseOtherEffects(raw) {
+  if (!Array.isArray(raw)) return void 0;
+  const out = [];
+  const whats = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string" && OTHER_WHAT.test(x)) : [];
+  for (const e of raw) {
+    if (e === null || typeof e !== "object") continue;
+    if (typeof e.name !== "string" || !OTHER_NAME.test(e.name)) continue;
+    if (typeof e.fp !== "string" || !OTHER_FP.test(e.fp)) continue;
+    if (!validVersion(e.release)) continue;
+    out.push({
+      name: e.name,
+      fp: e.fp,
+      release: e.release,
+      files: whats(e.files),
+      edited: whats(e.edited)
+    });
+  }
+  return out;
+}
+async function readStore() {
+  try {
+    const text = await plainText(storePath());
+    if (text === null) return null;
+    const p = JSON.parse(text);
+    if (!validVersion(p.version) || typeof p.computer !== "string") return null;
+    const left = { ...emptyLeft(), ...p.left ?? {} };
+    for (const key2 of [
+      "differs",
+      "markers",
+      "links",
+      "unwritable",
+      "odd",
+      "hookFiles",
+      "failed",
+      "hookQuestion",
+      "behind"
+    ]) {
+      left[key2] = strings2(left[key2]);
+    }
+    const effects = p.effects ?? null;
+    return {
+      version: p.version,
+      stamp: typeof p.stamp === "string" ? p.stamp : null,
+      computer: p.computer,
+      agentHome: typeof p.agentHome === "string" ? p.agentHome : "",
+      checkedDay: typeof p.checkedDay === "string" ? p.checkedDay : null,
+      configMtime: typeof p.configMtime === "number" ? p.configMtime : null,
+      tools: parseTools(p.tools),
+      left: {
+        ...left,
+        untrusted: left.untrusted === true,
+        autoUpdateOff: left.autoUpdateOff === true
+      },
+      effects: effects === null || effects.yes === void 0 || effects.noHooks === void 0 ? null : {
+        toolIds: strings2(effects.toolIds),
+        yes: parseEffects(effects.yes),
+        noHooks: parseEffects(effects.noHooks)
+      },
+      refreshed: strings2(p.refreshed),
+      refreshedSaid: p.refreshedSaid === true,
+      told: strings2(p.told),
+      history: strings2(p.history),
+      pluginIn: strings2(p.pluginIn),
+      ...otherFieldsOf(p)
+    };
+  } catch {
+    return null;
+  }
+}
+function otherFieldsOf(p) {
+  const others = parseOthers(p.others);
+  const otherEffects = parseOtherEffects(p.otherEffects);
+  return {
+    ...others === void 0 ? {} : { others },
+    ...otherEffects === void 0 ? {} : { otherEffects },
+    ...typeof p.otherLookDay === "string" && DAY.test(p.otherLookDay) ? { otherLookDay: p.otherLookDay } : {}
+  };
+}
+async function trustedStore(cfg) {
+  const store = await readStore();
+  if (store === null) return null;
+  if (store.stamp !== stampOf(cfg)) return null;
+  if (store.agentHome !== agentHome()) return null;
+  if (store.computer !== await computerId().catch(() => "")) return null;
+  return store;
+}
+async function storeOfThisMachine() {
+  const store = await readStore();
+  if (store === null) return null;
+  if (store.agentHome !== agentHome()) return null;
+  if (store.computer !== await computerId().catch(() => "")) return null;
+  return store;
+}
+function withStoreLock(fn, waitMs, keepFresh = false) {
+  return withPathLock(join35(brandHome(), LOCK_FILE), fn, waitMs, keepFresh).catch(
+    whenLockNotMade(() => null)
+  );
+}
+function mergeStore(existing, w) {
+  const sameMachine = existing !== null && existing.computer === w.computer && existing.agentHome === w.agentHome;
+  if (existing !== null && sameMachine && semver3.lt(w.version, existing.version)) return null;
+  const sameStamp = sameMachine && existing.stamp === w.stamp;
+  const tools = {};
+  const ids = /* @__PURE__ */ new Set([...Object.keys(w.tools), ...Object.keys(sameMachine ? existing.tools : {})]);
+  for (const id of ids) {
+    const a = sameMachine ? existing.tools[id] : void 0;
+    const b = w.tools[id];
+    if (a === void 0 && b !== void 0) tools[id] = b;
+    else if (b === void 0 && a !== void 0) tools[id] = a;
+    else if (a !== void 0 && b !== void 0) {
+      tools[id] = {
+        text: higher(a.text, b.text),
+        hooks: higher(a.hooks, b.hooks),
+        written: b.replaceWritten === true ? b.written : { ...a.written, ...b.written }
+      };
+    }
+  }
+  return {
+    version: sameMachine ? higher(existing.version, w.version) : w.version,
+    stamp: w.stamp,
+    computer: w.computer,
+    agentHome: w.agentHome,
+    checkedDay: w.checkedDay ?? (sameStamp ? existing.checkedDay : null),
+    configMtime: w.configMtime ?? (sameStamp ? existing.configMtime : null),
+    tools,
+    left: w.left,
+    effects: w.effects,
+    // The tools the LAST writing check rewrote, until a surface has said so.
+    refreshed: w.newlyRefreshed ? w.refreshed : sameStamp ? existing.refreshed : [],
+    refreshedSaid: w.newlyRefreshed ? false : sameStamp ? existing.refreshedSaid : false,
+    told: [.../* @__PURE__ */ new Set([...sameStamp ? existing.told : [], ...w.told])],
+    // A fact about the moment of a look: replaced by a write that looked, kept by one that did not.
+    history: w.history ?? (sameMachine ? existing.history : []),
+    pluginIn: w.pluginIn ?? (sameMachine ? existing.pluginIn : []),
+    // The three fields of the tools added with `--other-tool` are written by their own writer
+    // ({@link writeOtherFields}); a write that looked at something else keeps them as they are,
+    // so it can neither drop them nor mark anything as looked at.
+    ...sameMachine ? otherFieldsOf(existing) : {}
+  };
+}
+async function configMtimeNow() {
+  try {
+    return Math.floor((await stat11(configPath())).mtimeMs);
+  } catch {
+    return null;
+  }
+}
+async function writeWhole2(store) {
+  await mkdir17(brandHome(), { recursive: true });
+  await writeThenRename(storePath(), `${JSON.stringify(store, null, 2)}
+`);
+}
+async function writeStore(w, waitMs) {
+  return (await writeStoreDetailed(w, waitMs)).store;
+}
+async function writeStoreDetailed(w, waitMs, held = false) {
+  const merge = async () => {
+    const merged2 = mergeStore(await readStore(), w);
+    if (merged2 === null) return { store: null };
+    await writeWhole2(merged2);
+    return { store: merged2 };
+  };
+  if (held) return { ...await merge(), busy: false };
+  const done = await withStoreLock(merge, waitMs);
+  return done === null ? { store: null, busy: true } : { store: done.store, busy: false };
+}
+async function writeOtherFields(patch, waitMs, held = false) {
+  const apply = async () => {
+    const existing = await readStore();
+    if (existing === null) return false;
+    if (existing.agentHome !== agentHome()) return false;
+    if (existing.computer !== await computerId().catch(() => "")) return false;
+    if (semver3.lt(VERSION, existing.version)) return false;
+    const { others, otherEffects, otherLookDay, ...rest } = existing;
+    const next = {
+      ...rest,
+      ...pick("others", patch.others, others),
+      ...pick("otherEffects", patch.otherEffects, otherEffects),
+      ...pick("otherLookDay", patch.otherLookDay, otherLookDay)
+    };
+    await writeWhole2(next);
+    return true;
+  };
+  try {
+    if (held) return await apply();
+    return await withStoreLock(apply, waitMs) === true;
+  } catch {
+    return false;
+  }
+}
+function pick(key2, patched, kept) {
+  const value = patched === void 0 ? kept : patched === null ? void 0 : patched;
+  return value === void 0 ? {} : { [key2]: value };
+}
+async function markSaid(said2) {
+  try {
+    await withStoreLock(async () => {
+      const existing = await readStore();
+      if (existing === null) return;
+      const next = {
+        ...existing,
+        refreshedSaid: existing.refreshedSaid || said2.refreshed === true,
+        told: [.../* @__PURE__ */ new Set([...existing.told, ...said2.told ?? []])]
+      };
+      await writeWhole2(next);
+    }, 0);
+  } catch {
+  }
+}
+function dayOf(now = /* @__PURE__ */ new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+async function writeNotNow(version = VERSION) {
+  await mkdir17(brandHome(), { recursive: true });
+  await writeThenRename(
+    join35(brandHome(), NOT_NOW_FILE),
+    `${JSON.stringify({ release: version, at: (/* @__PURE__ */ new Date()).toISOString() }, null, 2)}
+`
+  );
+}
+async function readNotNow() {
+  try {
+    const text = await plainText(join35(brandHome(), NOT_NOW_FILE));
+    if (text === null) return false;
+    const p = JSON.parse(text);
+    return p.release === VERSION;
+  } catch {
+    return false;
+  }
+}
+async function claimGuidanceUpkeepToday(now = /* @__PURE__ */ new Date()) {
+  const marker = join35(brandHome(), DAY_FILE);
+  const today = `${VERSION} ${dayOf(now)}`;
+  const last = (await plainText(marker))?.trim() ?? null;
+  if (last === today) return false;
+  try {
+    await mkdir17(brandHome(), { recursive: true });
+    await writeThenRename(marker, `${today}
+`);
+  } catch {
+  }
+  return true;
+}
+var emptyLeft, STORE_FILE, LOCK_FILE, NOT_NOW_FILE, DAY_FILE, storePath, strings2, validVersion, OTHER_NAME, OTHER_FP, OTHER_CODE, OTHER_WHAT, DAY, OTHER_STATES, stampOf, higher;
+var init_guidance_store = __esm({
+  "src/lib/guidance-store.ts"() {
+    "use strict";
+    init_atomic();
+    init_brand();
+    init_version();
+    init_config();
+    init_path_lock();
+    init_setup_progress2();
+    emptyLeft = () => ({
+      untrusted: false,
+      autoUpdateOff: false,
+      differs: [],
+      markers: [],
+      links: [],
+      unwritable: [],
+      odd: [],
+      hookFiles: [],
+      failed: [],
+      hookQuestion: [],
+      behind: []
+    });
+    STORE_FILE = "guidance-store.json";
+    LOCK_FILE = "guidance-store.lock";
+    NOT_NOW_FILE = "guidance-not-now.json";
+    DAY_FILE = "guidance-upkeep-day";
+    storePath = () => join35(brandHome(), STORE_FILE);
+    strings2 = (v) => Array.isArray(v) ? v.map(String) : [];
+    validVersion = (v) => typeof v === "string" && semver3.valid(v) !== null;
+    OTHER_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+    OTHER_FP = /^[0-9a-f]{16}$/;
+    OTHER_CODE = /^other_tool_[a-z_]{1,48}$/;
+    OTHER_WHAT = /^[a-z][a-z0-9-]{0,63}$/;
+    DAY = /^\d{4}-\d{2}-\d{2}$/;
+    OTHER_STATES = ["current", "behind", "left"];
+    stampOf = (cfg) => cfg.system.guidanceVersion ?? null;
+    higher = (a, b) => semver3.gt(a, b) ? a : b;
+  }
+});
+
+// src/lib/guidance-worker-start.ts
+import { spawn as spawn2 } from "child_process";
+function workerSpawn(entry2, start) {
+  return {
+    command: process.execPath,
+    args: [...process.execArgv, entry2, "guidance-worker", ...start.refresh ? ["--refresh"] : []],
+    options: {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      env: { ...process.env, MEMGINEERING_NO_UPDATE: "1" }
+    }
+  };
+}
+function startGuidanceWorker(start) {
+  try {
+    if (installed !== null) {
+      installed(start);
+      return true;
+    }
+    const entry2 = process.argv[1];
+    if (entry2 === void 0) return false;
+    const how = workerSpawn(entry2, start);
+    const child = spawner(how.command, how.args, how.options);
+    child.on("error", () => {
+    });
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+var installed, spawner;
+var init_guidance_worker_start = __esm({
+  "src/lib/guidance-worker-start.ts"() {
+    "use strict";
+    installed = null;
+    spawner = (command, args, options) => spawn2(command, args, options);
+  }
+});
+
+// src/lib/hook-refresh.ts
+import { chmod, lstat as lstat9, readFile as readFile34 } from "fs/promises";
+import { join as join36 } from "path";
+function moveShippedCommands(parsed, moves) {
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const settings = parsed;
+  const hooks = settings["hooks"];
+  if (hooks === void 0) return { next: settings, changed: 0 };
+  if (hooks === null || typeof hooks !== "object" || Array.isArray(hooks)) return null;
+  let changed2 = 0;
+  const nextHooks = { ...hooks };
+  for (const move of moves) {
+    const groups = nextHooks[move.event];
+    if (!Array.isArray(groups)) continue;
+    nextHooks[move.event] = groups.map((group) => {
+      const entries = group?.hooks;
+      if (!Array.isArray(entries)) return group;
+      let touched = false;
+      const nextEntries = entries.map((entry2) => {
+        const command = entry2?.command;
+        if (typeof command !== "string" || command === move.to || !move.from.includes(command)) {
+          return entry2;
+        }
+        touched = true;
+        changed2 += 1;
+        return { ...entry2, command: move.to };
+      });
+      return touched ? { ...group, hooks: nextEntries } : group;
+    });
+  }
+  return { next: changed2 === 0 ? settings : { ...settings, hooks: nextHooks }, changed: changed2 };
+}
+function withHookFileLock(fn, waitMs = 0) {
+  return withPathLock(join36(brandHome(), "hook-files.lock"), fn, waitMs);
+}
+function withToolFilesLock(fn, waitMs = 0, keepFresh = false) {
+  return withPathLock(toolFilesLockPath(), fn, waitMs, keepFresh).catch(
+    whenLockNotMade(() => null)
+  );
+}
+async function readSettings(path) {
+  const raw = await readFile34(path, "utf8").catch(() => null);
+  if (raw === null) return void 0;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+async function refreshHookFile(path, moves) {
+  const info = await lstat9(path).catch(() => null);
+  if (info === null) return "missing";
+  if (info.isSymbolicLink()) return "symlink";
+  if (!info.isFile()) return "refused";
+  await clearStaleTemps(path);
+  const first = moveShippedCommands(await readSettings(path), moves);
+  if (first === null) return "refused";
+  if (first.changed === 0) return "unchanged";
+  const outcome = await withHookFileLock(async () => {
+    const again = moveShippedCommands(await readSettings(path), moves);
+    if (again === null) return "refused";
+    if (again.changed === 0) return "unchanged";
+    await writeThenRename(path, `${JSON.stringify(again.next, null, 2)}
+`);
+    await chmod(path, info.mode & 4095).catch(() => void 0);
+    return "changed";
+  }).catch(whenLockNotMade(() => null));
+  return outcome ?? "busy";
+}
+function refreshNotice(report3, told) {
+  const lines2 = [];
+  if (report3.changed.length > 0) {
+    lines2.push(
+      `memgineering brought its own hooks up to this version in ${report3.changed.join(", ")} \u2014 the before-edit check now answers an already-served session without starting node.`
+    );
+    if (report3.changed.some((p) => /[/\\]\.codex[/\\]hooks\.json$/.test(p))) {
+      lines2.push(
+        "Codex will ask to review the changed hook the next time it starts: trust it (press `t`) \u2014 until then neither memgineering hook runs in Codex."
+      );
+    }
+  }
+  const nowTold = [...told];
+  for (const skip2 of report3.skipped) {
+    const key2 = `${skip2.path}:${skip2.why}`;
+    if (nowTold.includes(key2)) continue;
+    nowTold.push(key2);
+    lines2.push(
+      skip2.why === "symlink" ? `memgineering left its hooks in ${skip2.path} as they are: the file is a link, and rewriting it would replace the link. \`memgineering setup\` updates them when you want it to.` : `memgineering left its hooks in ${skip2.path} as they are: the file does not parse as JSON. Fix it, then \`memgineering setup\` updates them.`
+    );
+  }
+  return { text: lines2.length === 0 ? null : lines2.join("\n"), told: nowTold };
+}
+var toolFilesLockPath, DEFAULT_SETUP_LOCK_WAIT_MS, setupLockWaitMs, setupLockWait, noticeAfterMs, setupLockNoticeAfter;
+var init_hook_refresh = __esm({
+  "src/lib/hook-refresh.ts"() {
+    "use strict";
+    init_atomic();
+    init_brand();
+    init_path_lock();
+    toolFilesLockPath = () => join36(brandHome(), "tool-files.lock");
+    DEFAULT_SETUP_LOCK_WAIT_MS = 35e3;
+    setupLockWaitMs = DEFAULT_SETUP_LOCK_WAIT_MS;
+    setupLockWait = () => setupLockWaitMs;
+    noticeAfterMs = 1500;
+    setupLockNoticeAfter = () => noticeAfterMs;
+  }
+});
+
+// src/lib/setup-tool-state.ts
+import { basename as basename6, isAbsolute as isAbsolute3, join as join37 } from "path";
+async function recordedFileLeft(key2) {
+  const path = isAbsolute3(key2) ? key2 : join37(agentHome(), key2);
+  const text = await readPlainText(path);
+  if (text === null) return false;
+  if (basename6(path) === "SKILL.md") return true;
+  return text.includes(BRAND.hubMarkerStart) && text.includes(BRAND.hubMarkerEnd);
+}
+async function partitionTools(tools, cfg) {
+  const out = { holding: [], history: [], withPlugin: [] };
+  for (const tool of tools) {
+    try {
+      const host = pluginHost(tool);
+      const present = host !== null && (await pluginPresence(host)).kind === "ours";
+      const keys = Object.keys(cfg.system.installed).filter(
+        (key2) => key2.startsWith(`${tool.dir}/`)
+      );
+      let left = false;
+      for (const key2 of keys) {
+        if (await recordedFileLeft(key2)) {
+          left = true;
+          break;
+        }
+      }
+      if (!left && present) out.history.push(tool);
+      else {
+        out.holding.push(tool);
+        if (present) out.withPlugin.push(tool);
+      }
+    } catch {
+      out.holding.push(tool);
+    }
+  }
+  return out;
+}
+var pluginHost;
+var init_setup_tool_state = __esm({
+  "src/lib/setup-tool-state.ts"() {
+    "use strict";
+    init_brand();
+    init_plain_file();
+    init_plugin_host();
+    pluginHost = (tool) => tool.id === "claude" || tool.id === "codex" ? tool.id : null;
+  }
+});
+
 // src/lib/deadline.ts
 async function withDeadline(ms, work) {
   let timer;
@@ -14203,8 +15192,417 @@ var init_deadline = __esm({
   }
 });
 
+// src/lib/plugin-also.ts
+import { join as join38 } from "path";
+async function pluginAlsoInstalled(toolIds) {
+  const rows = [];
+  for (const host of ["claude", "codex"]) {
+    if (!toolIds.includes(host)) continue;
+    const presence = await pluginPresence(host);
+    if (presence.kind !== "ours") continue;
+    const files2 = HOST_FILES[host];
+    const dir = hostDir(host);
+    const at2 = (rel) => join38(agentHome(), rel);
+    rows.push({
+      tool: host,
+      plugin: presence.id,
+      plugin_version: presence.version,
+      config_dir: dir,
+      setup_wrote_here: dir === join38(agentHome(), host === "claude" ? ".claude" : ".codex"),
+      acts: ACTS,
+      keep_only_plugin: [
+        `Delete the memgineering block (the lines between its two marker lines) from ${at2(files2.doc)}.`,
+        `Delete the memgineering-* folders under ${at2(files2.skills)}.`,
+        host === "claude" ? `Remove the memgineering hook entries from ${at2(files2.hooks)}: the lines under "hooks" whose command runs memgineering. Leave the plugin's own lines in that file ("enabledPlugins" and "extraKnownMarketplaces"): they are what keeps the plugin on.` : `Remove the memgineering hook entries from ${at2(files2.hooks)}: the lines under "hooks" whose command runs memgineering. Codex keeps the plugin's own entries in config.toml, not in this file.`
+      ],
+      keep_only_setup: [files2.remove]
+    });
+  }
+  return rows;
+}
+function pluginAlsoHint(rows) {
+  const names = rows.map((r) => HOST_FILES[r.tool].label).join(" and ");
+  const apart = rows.filter((r) => !r.setup_wrote_here);
+  return `memgineering is also installed in ${names} as a plugin, so its guide, skills and hooks are there twice. Nothing was removed: ${ACTS}. ` + (apart.length > 0 ? `For ${apart.map((r) => HOST_FILES[r.tool].label).join(" and ")} the plugin sits under a folder that is not the folder setup wrote into, so a session started with that folder sees only the plugin. ` : "") + "If the user wants only one of them, the steps are in `plugin_also_installed` (`keep_only_plugin`, `keep_only_setup`).";
+}
+function pluginAlsoHuman(rows) {
+  const lines2 = [];
+  for (const row of rows) {
+    const files2 = HOST_FILES[row.tool];
+    lines2.push(
+      `memgineering is also installed in ${files2.label} as a plugin (${row.plugin} ${row.plugin_version}), so its guide, skills and hooks are there twice. Nothing was removed.`,
+      `  While both are there: ${row.acts}.`,
+      ...row.setup_wrote_here ? [] : [
+        `  The plugin sits under ${row.config_dir}, which is not the folder setup wrote into: a session started with that folder sees only the plugin.`
+      ],
+      `  To keep only the plugin: ${row.keep_only_plugin.join(" ")}`,
+      `  To keep only setup: ${row.keep_only_setup.join(" ")}`
+    );
+  }
+  return lines2;
+}
+var HOST_FILES, ACTS;
+var init_plugin_also = __esm({
+  "src/lib/plugin-also.ts"() {
+    "use strict";
+    init_brand();
+    init_plugin_host();
+    HOST_FILES = {
+      claude: {
+        label: "Claude Code",
+        doc: ".claude/CLAUDE.md",
+        skills: ".claude/skills",
+        hooks: ".claude/settings.json",
+        remove: `claude plugin uninstall ${PLUGIN_NAME}@${MARKETPLACE_NAME}`
+      },
+      codex: {
+        label: "Codex",
+        doc: ".codex/AGENTS.md",
+        skills: ".codex/skills",
+        hooks: ".codex/hooks.json",
+        remove: `codex plugin remove ${PLUGIN_NAME}@${MARKETPLACE_NAME}`
+      }
+    };
+    ACTS = "at the start of a session one copy of the hook prints the page (a second copy that starts at the same moment says nothing), and at the end of a conversation both copies run and the conversation is kept once; the plugin prints its own guide only while setup's guide block in the instruction file is not exactly what setup writes; the skill list shows both sets";
+  }
+});
+
+// src/lib/guard-shell.ts
+function guardHookCommand() {
+  return `/bin/sh -c '${GUARD_SHELL_SCRIPT}'`;
+}
+var GUARD_SHELL_SCRIPT;
+var init_guard_shell = __esm({
+  "src/lib/guard-shell.ts"() {
+    "use strict";
+    GUARD_SHELL_SCRIPT = [
+      'h="${MEMGINEERING_HOME-$HOME/.memgineering}"',
+      'f="$h/guard/fast"',
+      'c="$h/config.json"',
+      'k="$h/credentials.json"',
+      "g() { memgineering guard; exit 0; }",
+      '[ -f "$c" ] && [ -f "$k" ] && [ -d "$f" ] || g',
+      "p=$(cat)",
+      'go() { printf "%s\\n" "$p" | g; exit 0; }',
+      '[ -n "$p" ] || exit 0',
+      'q=\\"',
+      'case "$p" in */memory/* | *"$q"memory/* | *"\\\\/memory\\\\/"* | *"$q"memory\\\\/*) go ;; esac',
+      'w=${p%%"$q"*}',
+      'r=${p#"$w"}',
+      'case "$r" in "$q"session_id"$q"*) ;; *) go ;; esac',
+      'r=${r#"$q"session_id"$q"}',
+      "w=${r%%[![:space:]]*}",
+      'r=${r#"$w"}',
+      'case "$r" in :*) ;; *) go ;; esac',
+      "r=${r#:}",
+      "w=${r%%[![:space:]]*}",
+      'r=${r#"$w"}',
+      'case "$r" in "$q"*) ;; *) go ;; esac',
+      'r=${r#"$q"}',
+      's=${r%%"$q"*}',
+      'case "$s" in "" | *[!A-Za-z0-9-]*) go ;; esac',
+      'm=""',
+      'if [ -f "$f/$s" ]; then m="$f/$s"; else',
+      '  n=""',
+      '  for e in "$f/$s".empty.*; do',
+      '    [ -f "$e" ] || continue',
+      "    t=${e##*.}",
+      '    case "$t" in "" | *[!0-9]*) continue ;; esac',
+      '    [ -n "$n" ] || n=$(date +%s)',
+      '    if [ "$t" -gt "$n" ]; then m="$e"; break; fi',
+      "  done",
+      '  [ -n "$m" ] || go',
+      '  [ "$f/.rules-changed" -nt "$m" ] && go',
+      "fi",
+      '[ "$c" -nt "$m" ] && go',
+      '[ "$k" -nt "$m" ] && go',
+      "exit 0"
+    ].join("\n");
+  }
+});
+
+// src/commands/setup-brain.ts
+function migration(localBrains) {
+  return ` They also keep ${localBrains} brain(s) in folders on this machine: setup brings those notes into the new brain as existing material instead of starting empty, and the folders stay as they are (\`memgineering setup-state --old-brains\` lists them). The memgineering-setup skill has the steps.`;
+}
+async function runBrainStep(signIn, dryRun) {
+  const server = apiUrl();
+  const config = await loadConfig();
+  const localBrains = config.brain.brains.length;
+  const pointer = config.brain.cloud;
+  if (pointer !== void 0 && pointer.api_url === server) {
+    const pointed = { status: "pointed", name: pointer.name, id: pointer.id };
+    if (signIn.status !== "signed-in" || dryRun) return pointed;
+    const credentials2 = await readCredentials();
+    if (credentials2 === null) {
+      return { ...pointed, unchecked: "the sign-in on this machine could not be read" };
+    }
+    if (credentials2.api_url !== server) {
+      return {
+        ...pointed,
+        unchecked: "the sign-in on this machine is now for another server, so nothing was sent"
+      };
+    }
+    try {
+      const res = await apiRequest({
+        method: "GET",
+        path: "/v1/brains",
+        token: credentials2.token,
+        baseUrl: server,
+        retries: 0,
+        timeoutMs: POINTER_CHECK_MS
+      });
+      const brains = res.body?.brains ?? [];
+      if (brains.some((brain) => brain.id === pointer.id)) return pointed;
+      return {
+        status: "not-on-this-account",
+        pointer: { name: pointer.name, id: pointer.id },
+        brains,
+        localBrains
+      };
+    } catch (err) {
+      return { ...pointed, unchecked: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  switch (signIn.status) {
+    case "skipped":
+    case "unavailable":
+      return { status: "local", localBrains };
+    case "started":
+    case "pending":
+    // A dry run that would start a sign-in lands here too, so that both modes
+    // answer this state with the same words. What it must NOT do is answer as
+    // `local` — that is the prediction that was wrong once already, in the
+    // sign-in step above (`setup-signin.ts`), and it is wrong in the same
+    // direction: it describes a machine choosing the local product while the
+    // run it claims to predict is signing into the hosted one.
+    case "would-start":
+      return { status: "awaiting-sign-in", localBrains };
+    case "signed-in":
+      break;
+  }
+  if (dryRun) return { status: "would-check" };
+  const credentials = await readCredentials();
+  if (credentials === null || credentials.api_url !== server) {
+    return { status: "unavailable", because: "the sign-in on this machine could not be read" };
+  }
+  try {
+    const brains = await listCloudBrains(credentials.token, server, { retries: 0 });
+    return brains.length > 0 ? { status: "choose", brains, localBrains } : { status: "create", localBrains };
+  } catch (err) {
+    return { status: "unavailable", because: err instanceof Error ? err.message : String(err) };
+  }
+}
+function printBrainStep(step) {
+  switch (step.status) {
+    case "pointed":
+      printHuman(
+        c.gray(
+          `  reading \u201C${oneLine(step.name, WIDTH.title)}\u201D on the account` + (step.unchecked === void 0 ? "\n" : "")
+        )
+      );
+      if (step.unchecked !== void 0) {
+        printHuman(
+          c.yellow(
+            `  Could not check that the signed-in account holds it: ${oneLine(step.unchecked, WIDTH.text)}`
+          )
+        );
+        printHuman(c.gray("  `memgineering brains` answers when the server is reachable.\n"));
+      }
+      return;
+    case "not-on-this-account":
+      printHuman(
+        c.yellow(
+          `  This machine is pointed at \u201C${oneLine(step.pointer.name, WIDTH.title)}\u201D, which the account signed in now does not hold.`
+        )
+      );
+      printHuman(
+        c.gray(
+          "  Recall and remember answer `brain_not_found` until another brain is chosen.\n  The pointer was left as it is: it works again once the account that holds it signs in here."
+        )
+      );
+      if (step.brains.length > 0) {
+        printHuman(`
+  This account holds ${step.brains.length} brain(s):
+`);
+        for (const brain of step.brains) {
+          printHuman(
+            c.gray(
+              `  ${oneLine(brain.name, WIDTH.title)}` + (brain.note_count === void 0 ? "" : `   ${brain.note_count} note(s)`)
+            )
+          );
+        }
+        printHuman(
+          c.gray(
+            "\n  Ask which one this machine should read: `memgineering use --brain <name>`.\n"
+          )
+        );
+      } else {
+        printHuman(
+          c.gray(
+            "  This account holds no brains yet: `memgineering create <name> --areas --locale <ko|en>`\n  makes one and points this machine at it.\n"
+          )
+        );
+      }
+      return;
+    case "awaiting-sign-in":
+      printHuman(
+        c.gray(
+          "  Once approved: `memgineering brains` lists what the account holds,\n  `memgineering use --brain <name>` points this machine at one, and\n  `memgineering create <name> --areas --locale <ko|en>` makes one in the new layout;\n  then `memgineering setup-state` says the next step."
+        )
+      );
+      if (step.localBrains > 0) {
+        printHuman(
+          c.gray(
+            `  ${step.localBrains} brain(s) already live in folders here \u2014 setup brings
+  their notes into the new brain and leaves the folders as they are.`
+          )
+        );
+      }
+      printHuman("");
+      return;
+    case "choose":
+      printHuman(`This account holds ${step.brains.length} brain(s):
+`);
+      for (const brain of step.brains) {
+        printHuman(
+          c.gray(
+            `  ${oneLine(brain.name, WIDTH.title)}` + (brain.note_count === void 0 ? "" : `   ${brain.note_count} note(s)`)
+          )
+        );
+      }
+      printHuman(
+        c.gray("\n  Ask which one this machine should read: `memgineering use --brain <name>`.\n")
+      );
+      return;
+    case "create":
+      printHuman(c.gray("  this account holds no brains yet"));
+      printHuman(
+        c.gray(
+          "  `memgineering create <name> --areas --locale <ko|en>` makes one and points this machine at it" + (step.localBrains > 0 ? `,
+  and setup brings the ${step.localBrains} folder brain(s) here into it
+  instead of starting empty.
+` : ".\n")
+        )
+      );
+      return;
+    case "unavailable":
+      printHuman(
+        c.yellow(
+          `  Could not ask which brains this account holds: ${oneLine(step.because, WIDTH.text)}`
+        )
+      );
+      printHuman(
+        c.gray("  Setup finished \u2014 `memgineering brains` answers when the server is reachable.\n")
+      );
+      return;
+    case "would-check":
+      printHuman(
+        c.gray(
+          "  would ask which brains the account holds (nothing was asked \u2014 this is a dry run)\n"
+        )
+      );
+      return;
+    case "local":
+      return;
+  }
+}
+function brainStepJson(step) {
+  switch (step.status) {
+    case "pointed":
+      return {
+        brain: {
+          status: step.status,
+          name: step.name,
+          id: step.id,
+          ...step.unchecked === void 0 ? {} : {
+            checked: false,
+            because: step.unchecked,
+            next: "Whether the signed-in account holds this brain could not be checked. `memgineering brains` answers when the server is reachable; a brain it does not list is another account\u2019s, and `memgineering use --brain <name>` points at one it does."
+          }
+        }
+      };
+    case "not-on-this-account":
+      return {
+        brain: {
+          status: step.status,
+          pointer: step.pointer,
+          local_brains: step.localBrains,
+          brains: step.brains.map((brain) => ({
+            id: brain.id,
+            name: brain.name,
+            ...brain.note_count === void 0 ? {} : { note_count: brain.note_count }
+          })),
+          next: notHeld(step.pointer.name) + (step.brains.length > 0 ? CHOOSE : CREATE)
+        }
+      };
+    case "local":
+      return {
+        brain: {
+          status: step.status,
+          local_brains: step.localBrains,
+          // A machine with folder brains on it and no account is finished, not
+          // half-configured. Saying "nothing is connected yet" to somebody whose
+          // notes are right there is how a working install reads as a broken one.
+          ...step.localBrains === 0 ? { next: LOCAL } : {}
+        }
+      };
+    case "awaiting-sign-in":
+      return {
+        brain: {
+          status: step.status,
+          local_brains: step.localBrains,
+          next: step.localBrains === 0 ? AWAITING : AWAITING + migration(step.localBrains)
+        }
+      };
+    case "choose":
+      return {
+        brain: {
+          status: step.status,
+          local_brains: step.localBrains,
+          brains: step.brains.map((brain) => ({
+            id: brain.id,
+            name: brain.name,
+            ...brain.note_count === void 0 ? {} : { note_count: brain.note_count }
+          })),
+          next: CHOOSE
+        }
+      };
+    case "create":
+      return {
+        brain: {
+          status: step.status,
+          local_brains: step.localBrains,
+          next: step.localBrains === 0 ? CREATE : CREATE + migration(step.localBrains)
+        }
+      };
+    case "unavailable":
+      return { brain: { status: step.status, because: step.because } };
+    case "would-check":
+      return { brain: { status: step.status, next: WOULD_CHECK } };
+  }
+}
+var AWAITING, CHOOSE, CREATE, LOCAL, notHeld, POINTER_CHECK_MS, WOULD_CHECK;
+var init_setup_brain = __esm({
+  "src/commands/setup-brain.ts"() {
+    "use strict";
+    init_api_client();
+    init_cloud_brain();
+    init_config();
+    init_credentials();
+    init_ui();
+    AWAITING = "After the user approves the sign-in, carry on with setup: `memgineering setup-state` says the next step. The brain to set up is one in the new layout: `memgineering brains` lists what the account holds and `memgineering use --brain <name>` points at one; when it holds none in the new layout, agree a name with the user and run `memgineering create <name> --areas --locale <ko|en>` \u2014 it claims the token, creates the brain, and points this machine at it.";
+    CHOOSE = "Ask the user which of these this machine should read, then run `memgineering use --brain <name>`. Show the note counts \u2014 they are how two names are told apart. Nothing is uploaded by switching. Then carry on with `memgineering setup-state`: a brain still in the old layout is brought into a new one during setup, never changed in place.";
+    CREATE = "This account holds no brains yet. Agree a name with the user and run `memgineering create <name> --areas --locale <ko|en>` (their language), then carry on with `memgineering setup-state` \u2014 what they want the brain to know about them comes in the interview, not as flags.";
+    LOCAL = "Nothing is connected yet. Keeping the brain on this computer: `memgineering init <empty-folder> --areas --locale <ko|en>` makes one and links it, then carry on with `memgineering setup-state` \u2014 notes they already keep are brought into it, never moved. An account can be added any time with `memgineering login`.";
+    notHeld = (name) => `This machine is pointed at \u201C${oneLine(name, WIDTH.title)}\u201D, a brain the account signed in now does not hold \u2014 it was chosen while another account was signed in \u2014 so recall and remember answer \`brain_not_found\` until another brain is chosen. The pointer was left as it is: it works again once the account that holds that brain signs in here. `;
+    POINTER_CHECK_MS = 3e3;
+    WOULD_CHECK = "A dry run asks nothing of the server. Run without --dry-run to learn whether the account already holds brains.";
+  }
+});
+
 // src/lib/open-browser.ts
-import { spawn as spawn2 } from "child_process";
+import { spawn as spawn3 } from "child_process";
 async function openBrowser(url) {
   const { file, args } = browserOpener(url);
   return new Promise((resolve23) => {
@@ -14214,7 +15612,7 @@ async function openBrowser(url) {
       settled = true;
       resolve23(opened);
     };
-    const child = spawn2(file, args, { detached: true, stdio: "ignore" });
+    const child = spawn3(file, args, { detached: true, stdio: "ignore" });
     child.on("error", () => finish(false));
     child.on("exit", (code) => {
       if (code !== null && code !== 0) finish(false);
@@ -14235,9 +15633,9 @@ var init_open_browser = __esm({
 });
 
 // src/commands/login.ts
-import { Command as Command25 } from "commander";
+import { Command as Command6 } from "commander";
 function loginCommand() {
-  return new Command25("login").description("sign in to a hosted brain").option(
+  return new Command6("login").description("sign in to a hosted brain").option(
     "--emit-only",
     "start the sign-in, open the browser, and return immediately \u2014 THE path an agent should use on a user\u2019s behalf; the next command claims the token automatically. Prefer this over the plain form, whose wait for a human click will outlast an agent\u2019s command timeout"
   ).option(
@@ -14470,525 +15868,8 @@ var init_login = __esm({
   }
 });
 
-// src/lib/plugin-also.ts
-import { join as join46 } from "path";
-async function pluginAlsoInstalled(toolIds) {
-  const rows = [];
-  for (const host of ["claude", "codex"]) {
-    if (!toolIds.includes(host)) continue;
-    const presence = await pluginPresence(host);
-    if (presence.kind !== "ours") continue;
-    const files2 = HOST_FILES[host];
-    const dir = hostDir(host);
-    const at2 = (rel) => join46(agentHome(), rel);
-    rows.push({
-      tool: host,
-      plugin: presence.id,
-      plugin_version: presence.version,
-      config_dir: dir,
-      setup_wrote_here: dir === join46(agentHome(), host === "claude" ? ".claude" : ".codex"),
-      acts: ACTS,
-      keep_only_plugin: [
-        `Delete the memgineering block (the lines between its two marker lines) from ${at2(files2.doc)}.`,
-        `Delete the memgineering-* folders under ${at2(files2.skills)}.`,
-        host === "claude" ? `Remove the memgineering hook entries from ${at2(files2.hooks)}: the lines under "hooks" whose command runs memgineering. Leave the plugin's own lines in that file ("enabledPlugins" and "extraKnownMarketplaces"): they are what keeps the plugin on.` : `Remove the memgineering hook entries from ${at2(files2.hooks)}: the lines under "hooks" whose command runs memgineering. Codex keeps the plugin's own entries in config.toml, not in this file.`
-      ],
-      keep_only_setup: [files2.remove]
-    });
-  }
-  return rows;
-}
-function pluginAlsoHint(rows) {
-  const names = rows.map((r) => HOST_FILES[r.tool].label).join(" and ");
-  const apart = rows.filter((r) => !r.setup_wrote_here);
-  return `memgineering is also installed in ${names} as a plugin, so its guide, skills and hooks are there twice. Nothing was removed: ${ACTS}. ` + (apart.length > 0 ? `For ${apart.map((r) => HOST_FILES[r.tool].label).join(" and ")} the plugin sits under a folder that is not the folder setup wrote into, so a session started with that folder sees only the plugin. ` : "") + "If the user wants only one of them, the steps are in `plugin_also_installed` (`keep_only_plugin`, `keep_only_setup`).";
-}
-function pluginAlsoHuman(rows) {
-  const lines2 = [];
-  for (const row of rows) {
-    const files2 = HOST_FILES[row.tool];
-    lines2.push(
-      `memgineering is also installed in ${files2.label} as a plugin (${row.plugin} ${row.plugin_version}), so its guide, skills and hooks are there twice. Nothing was removed.`,
-      `  While both are there: ${row.acts}.`,
-      ...row.setup_wrote_here ? [] : [
-        `  The plugin sits under ${row.config_dir}, which is not the folder setup wrote into: a session started with that folder sees only the plugin.`
-      ],
-      `  To keep only the plugin: ${row.keep_only_plugin.join(" ")}`,
-      `  To keep only setup: ${row.keep_only_setup.join(" ")}`
-    );
-  }
-  return lines2;
-}
-var HOST_FILES, ACTS;
-var init_plugin_also = __esm({
-  "src/lib/plugin-also.ts"() {
-    "use strict";
-    init_brand();
-    init_plugin_host();
-    HOST_FILES = {
-      claude: {
-        label: "Claude Code",
-        doc: ".claude/CLAUDE.md",
-        skills: ".claude/skills",
-        hooks: ".claude/settings.json",
-        remove: `claude plugin uninstall ${PLUGIN_NAME}@${MARKETPLACE_NAME}`
-      },
-      codex: {
-        label: "Codex",
-        doc: ".codex/AGENTS.md",
-        skills: ".codex/skills",
-        hooks: ".codex/hooks.json",
-        remove: `codex plugin remove ${PLUGIN_NAME}@${MARKETPLACE_NAME}`
-      }
-    };
-    ACTS = "at the start of a session one copy of the hook prints the page (a second copy that starts at the same moment says nothing), and at the end of a conversation both copies run and the conversation is kept once; the plugin prints its own guide only while setup's guide block in the instruction file is not exactly what setup writes; the skill list shows both sets";
-  }
-});
-
-// src/lib/guard-shell.ts
-function guardHookCommand() {
-  return `/bin/sh -c '${GUARD_SHELL_SCRIPT}'`;
-}
-var GUARD_SHELL_SCRIPT;
-var init_guard_shell = __esm({
-  "src/lib/guard-shell.ts"() {
-    "use strict";
-    GUARD_SHELL_SCRIPT = [
-      'h="${MEMGINEERING_HOME-$HOME/.memgineering}"',
-      'f="$h/guard/fast"',
-      'c="$h/config.json"',
-      'k="$h/credentials.json"',
-      "g() { memgineering guard; exit 0; }",
-      '[ -f "$c" ] && [ -f "$k" ] && [ -d "$f" ] || g',
-      "p=$(cat)",
-      'go() { printf "%s\\n" "$p" | g; exit 0; }',
-      '[ -n "$p" ] || exit 0',
-      'q=\\"',
-      'case "$p" in */memory/* | *"$q"memory/* | *"\\\\/memory\\\\/"* | *"$q"memory\\\\/*) go ;; esac',
-      'w=${p%%"$q"*}',
-      'r=${p#"$w"}',
-      'case "$r" in "$q"session_id"$q"*) ;; *) go ;; esac',
-      'r=${r#"$q"session_id"$q"}',
-      "w=${r%%[![:space:]]*}",
-      'r=${r#"$w"}',
-      'case "$r" in :*) ;; *) go ;; esac',
-      "r=${r#:}",
-      "w=${r%%[![:space:]]*}",
-      'r=${r#"$w"}',
-      'case "$r" in "$q"*) ;; *) go ;; esac',
-      'r=${r#"$q"}',
-      's=${r%%"$q"*}',
-      'case "$s" in "" | *[!A-Za-z0-9-]*) go ;; esac',
-      'm=""',
-      'if [ -f "$f/$s" ]; then m="$f/$s"; else',
-      '  n=""',
-      '  for e in "$f/$s".empty.*; do',
-      '    [ -f "$e" ] || continue',
-      "    t=${e##*.}",
-      '    case "$t" in "" | *[!0-9]*) continue ;; esac',
-      '    [ -n "$n" ] || n=$(date +%s)',
-      '    if [ "$t" -gt "$n" ]; then m="$e"; break; fi',
-      "  done",
-      '  [ -n "$m" ] || go',
-      '  [ "$f/.rules-changed" -nt "$m" ] && go',
-      "fi",
-      '[ "$c" -nt "$m" ] && go',
-      '[ "$k" -nt "$m" ] && go',
-      "exit 0"
-    ].join("\n");
-  }
-});
-
-// src/lib/hook-refresh.ts
-import { chmod, lstat as lstat9, readFile as readFile44 } from "fs/promises";
-import { join as join47 } from "path";
-function moveShippedCommands(parsed, moves) {
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const settings = parsed;
-  const hooks = settings["hooks"];
-  if (hooks === void 0) return { next: settings, changed: 0 };
-  if (hooks === null || typeof hooks !== "object" || Array.isArray(hooks)) return null;
-  let changed2 = 0;
-  const nextHooks = { ...hooks };
-  for (const move of moves) {
-    const groups = nextHooks[move.event];
-    if (!Array.isArray(groups)) continue;
-    nextHooks[move.event] = groups.map((group) => {
-      const entries = group?.hooks;
-      if (!Array.isArray(entries)) return group;
-      let touched = false;
-      const nextEntries = entries.map((entry2) => {
-        const command = entry2?.command;
-        if (typeof command !== "string" || command === move.to || !move.from.includes(command)) {
-          return entry2;
-        }
-        touched = true;
-        changed2 += 1;
-        return { ...entry2, command: move.to };
-      });
-      return touched ? { ...group, hooks: nextEntries } : group;
-    });
-  }
-  return { next: changed2 === 0 ? settings : { ...settings, hooks: nextHooks }, changed: changed2 };
-}
-function withHookFileLock(fn, waitMs = 0) {
-  return withPathLock(join47(brandHome(), "hook-files.lock"), fn, waitMs);
-}
-function withToolFilesLock(fn, waitMs = 0, keepFresh = false) {
-  return withPathLock(toolFilesLockPath(), fn, waitMs, keepFresh).catch(
-    whenLockNotMade(() => null)
-  );
-}
-async function readSettings(path) {
-  const raw = await readFile44(path, "utf8").catch(() => null);
-  if (raw === null) return void 0;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-async function refreshHookFile(path, moves) {
-  const info = await lstat9(path).catch(() => null);
-  if (info === null) return "missing";
-  if (info.isSymbolicLink()) return "symlink";
-  if (!info.isFile()) return "refused";
-  await clearStaleTemps(path);
-  const first = moveShippedCommands(await readSettings(path), moves);
-  if (first === null) return "refused";
-  if (first.changed === 0) return "unchanged";
-  const outcome = await withHookFileLock(async () => {
-    const again = moveShippedCommands(await readSettings(path), moves);
-    if (again === null) return "refused";
-    if (again.changed === 0) return "unchanged";
-    await writeThenRename(path, `${JSON.stringify(again.next, null, 2)}
-`);
-    await chmod(path, info.mode & 4095).catch(() => void 0);
-    return "changed";
-  }).catch(whenLockNotMade(() => null));
-  return outcome ?? "busy";
-}
-function refreshNotice(report3, told) {
-  const lines2 = [];
-  if (report3.changed.length > 0) {
-    lines2.push(
-      `memgineering brought its own hooks up to this version in ${report3.changed.join(", ")} \u2014 the before-edit check now answers an already-served session without starting node.`
-    );
-    if (report3.changed.some((p) => /[/\\]\.codex[/\\]hooks\.json$/.test(p))) {
-      lines2.push(
-        "Codex will ask to review the changed hook the next time it starts: trust it (press `t`) \u2014 until then neither memgineering hook runs in Codex."
-      );
-    }
-  }
-  const nowTold = [...told];
-  for (const skip2 of report3.skipped) {
-    const key2 = `${skip2.path}:${skip2.why}`;
-    if (nowTold.includes(key2)) continue;
-    nowTold.push(key2);
-    lines2.push(
-      skip2.why === "symlink" ? `memgineering left its hooks in ${skip2.path} as they are: the file is a link, and rewriting it would replace the link. \`memgineering setup\` updates them when you want it to.` : `memgineering left its hooks in ${skip2.path} as they are: the file does not parse as JSON. Fix it, then \`memgineering setup\` updates them.`
-    );
-  }
-  return { text: lines2.length === 0 ? null : lines2.join("\n"), told: nowTold };
-}
-var toolFilesLockPath, DEFAULT_SETUP_LOCK_WAIT_MS, setupLockWaitMs, setupLockWait, noticeAfterMs, setupLockNoticeAfter;
-var init_hook_refresh = __esm({
-  "src/lib/hook-refresh.ts"() {
-    "use strict";
-    init_atomic();
-    init_brand();
-    init_path_lock();
-    toolFilesLockPath = () => join47(brandHome(), "tool-files.lock");
-    DEFAULT_SETUP_LOCK_WAIT_MS = 35e3;
-    setupLockWaitMs = DEFAULT_SETUP_LOCK_WAIT_MS;
-    setupLockWait = () => setupLockWaitMs;
-    noticeAfterMs = 1500;
-    setupLockNoticeAfter = () => noticeAfterMs;
-  }
-});
-
-// src/commands/setup-brain.ts
-function migration(localBrains) {
-  return ` They also keep ${localBrains} brain(s) in folders on this machine: setup brings those notes into the new brain as existing material instead of starting empty, and the folders stay as they are (\`memgineering setup-state --old-brains\` lists them). The memgineering-setup skill has the steps.`;
-}
-async function runBrainStep(signIn, dryRun) {
-  const server = apiUrl();
-  const config = await loadConfig();
-  const localBrains = config.brain.brains.length;
-  const pointer = config.brain.cloud;
-  if (pointer !== void 0 && pointer.api_url === server) {
-    const pointed = { status: "pointed", name: pointer.name, id: pointer.id };
-    if (signIn.status !== "signed-in" || dryRun) return pointed;
-    const credentials2 = await readCredentials();
-    if (credentials2 === null) {
-      return { ...pointed, unchecked: "the sign-in on this machine could not be read" };
-    }
-    if (credentials2.api_url !== server) {
-      return {
-        ...pointed,
-        unchecked: "the sign-in on this machine is now for another server, so nothing was sent"
-      };
-    }
-    try {
-      const res = await apiRequest({
-        method: "GET",
-        path: "/v1/brains",
-        token: credentials2.token,
-        baseUrl: server,
-        retries: 0,
-        timeoutMs: POINTER_CHECK_MS
-      });
-      const brains = res.body?.brains ?? [];
-      if (brains.some((brain) => brain.id === pointer.id)) return pointed;
-      return {
-        status: "not-on-this-account",
-        pointer: { name: pointer.name, id: pointer.id },
-        brains,
-        localBrains
-      };
-    } catch (err) {
-      return { ...pointed, unchecked: err instanceof Error ? err.message : String(err) };
-    }
-  }
-  switch (signIn.status) {
-    case "skipped":
-    case "unavailable":
-      return { status: "local", localBrains };
-    case "started":
-    case "pending":
-    // A dry run that would start a sign-in lands here too, so that both modes
-    // answer this state with the same words. What it must NOT do is answer as
-    // `local` — that is the prediction that was wrong once already, in the
-    // sign-in step above (`setup-signin.ts`), and it is wrong in the same
-    // direction: it describes a machine choosing the local product while the
-    // run it claims to predict is signing into the hosted one.
-    case "would-start":
-      return { status: "awaiting-sign-in", localBrains };
-    case "signed-in":
-      break;
-  }
-  if (dryRun) return { status: "would-check" };
-  const credentials = await readCredentials();
-  if (credentials === null || credentials.api_url !== server) {
-    return { status: "unavailable", because: "the sign-in on this machine could not be read" };
-  }
-  try {
-    const brains = await listCloudBrains(credentials.token, server, { retries: 0 });
-    return brains.length > 0 ? { status: "choose", brains, localBrains } : { status: "create", localBrains };
-  } catch (err) {
-    return { status: "unavailable", because: err instanceof Error ? err.message : String(err) };
-  }
-}
-function printBrainStep(step) {
-  switch (step.status) {
-    case "pointed":
-      printHuman(
-        c.gray(
-          `  reading \u201C${oneLine(step.name, WIDTH.title)}\u201D on the account` + (step.unchecked === void 0 ? "\n" : "")
-        )
-      );
-      if (step.unchecked !== void 0) {
-        printHuman(
-          c.yellow(
-            `  Could not check that the signed-in account holds it: ${oneLine(step.unchecked, WIDTH.text)}`
-          )
-        );
-        printHuman(c.gray("  `memgineering brains` answers when the server is reachable.\n"));
-      }
-      return;
-    case "not-on-this-account":
-      printHuman(
-        c.yellow(
-          `  This machine is pointed at \u201C${oneLine(step.pointer.name, WIDTH.title)}\u201D, which the account signed in now does not hold.`
-        )
-      );
-      printHuman(
-        c.gray(
-          "  Recall and remember answer `brain_not_found` until another brain is chosen.\n  The pointer was left as it is: it works again once the account that holds it signs in here."
-        )
-      );
-      if (step.brains.length > 0) {
-        printHuman(`
-  This account holds ${step.brains.length} brain(s):
-`);
-        for (const brain of step.brains) {
-          printHuman(
-            c.gray(
-              `  ${oneLine(brain.name, WIDTH.title)}` + (brain.note_count === void 0 ? "" : `   ${brain.note_count} note(s)`)
-            )
-          );
-        }
-        printHuman(
-          c.gray(
-            "\n  Ask which one this machine should read: `memgineering use --brain <name>`.\n"
-          )
-        );
-      } else {
-        printHuman(
-          c.gray(
-            "  This account holds no brains yet: `memgineering create <name> --areas --locale <ko|en>`\n  makes one and points this machine at it.\n"
-          )
-        );
-      }
-      return;
-    case "awaiting-sign-in":
-      printHuman(
-        c.gray(
-          "  Once approved: `memgineering brains` lists what the account holds,\n  `memgineering use --brain <name>` points this machine at one, and\n  `memgineering create <name> --areas --locale <ko|en>` makes one in the new layout;\n  then `memgineering setup-state` says the next step."
-        )
-      );
-      if (step.localBrains > 0) {
-        printHuman(
-          c.gray(
-            `  ${step.localBrains} brain(s) already live in folders here \u2014 setup brings
-  their notes into the new brain and leaves the folders as they are.`
-          )
-        );
-      }
-      printHuman("");
-      return;
-    case "choose":
-      printHuman(`This account holds ${step.brains.length} brain(s):
-`);
-      for (const brain of step.brains) {
-        printHuman(
-          c.gray(
-            `  ${oneLine(brain.name, WIDTH.title)}` + (brain.note_count === void 0 ? "" : `   ${brain.note_count} note(s)`)
-          )
-        );
-      }
-      printHuman(
-        c.gray("\n  Ask which one this machine should read: `memgineering use --brain <name>`.\n")
-      );
-      return;
-    case "create":
-      printHuman(c.gray("  this account holds no brains yet"));
-      printHuman(
-        c.gray(
-          "  `memgineering create <name> --areas --locale <ko|en>` makes one and points this machine at it" + (step.localBrains > 0 ? `,
-  and setup brings the ${step.localBrains} folder brain(s) here into it
-  instead of starting empty.
-` : ".\n")
-        )
-      );
-      return;
-    case "unavailable":
-      printHuman(
-        c.yellow(
-          `  Could not ask which brains this account holds: ${oneLine(step.because, WIDTH.text)}`
-        )
-      );
-      printHuman(
-        c.gray("  Setup finished \u2014 `memgineering brains` answers when the server is reachable.\n")
-      );
-      return;
-    case "would-check":
-      printHuman(
-        c.gray(
-          "  would ask which brains the account holds (nothing was asked \u2014 this is a dry run)\n"
-        )
-      );
-      return;
-    case "local":
-      return;
-  }
-}
-function brainStepJson(step) {
-  switch (step.status) {
-    case "pointed":
-      return {
-        brain: {
-          status: step.status,
-          name: step.name,
-          id: step.id,
-          ...step.unchecked === void 0 ? {} : {
-            checked: false,
-            because: step.unchecked,
-            next: "Whether the signed-in account holds this brain could not be checked. `memgineering brains` answers when the server is reachable; a brain it does not list is another account\u2019s, and `memgineering use --brain <name>` points at one it does."
-          }
-        }
-      };
-    case "not-on-this-account":
-      return {
-        brain: {
-          status: step.status,
-          pointer: step.pointer,
-          local_brains: step.localBrains,
-          brains: step.brains.map((brain) => ({
-            id: brain.id,
-            name: brain.name,
-            ...brain.note_count === void 0 ? {} : { note_count: brain.note_count }
-          })),
-          next: notHeld(step.pointer.name) + (step.brains.length > 0 ? CHOOSE : CREATE)
-        }
-      };
-    case "local":
-      return {
-        brain: {
-          status: step.status,
-          local_brains: step.localBrains,
-          // A machine with folder brains on it and no account is finished, not
-          // half-configured. Saying "nothing is connected yet" to somebody whose
-          // notes are right there is how a working install reads as a broken one.
-          ...step.localBrains === 0 ? { next: LOCAL2 } : {}
-        }
-      };
-    case "awaiting-sign-in":
-      return {
-        brain: {
-          status: step.status,
-          local_brains: step.localBrains,
-          next: step.localBrains === 0 ? AWAITING : AWAITING + migration(step.localBrains)
-        }
-      };
-    case "choose":
-      return {
-        brain: {
-          status: step.status,
-          local_brains: step.localBrains,
-          brains: step.brains.map((brain) => ({
-            id: brain.id,
-            name: brain.name,
-            ...brain.note_count === void 0 ? {} : { note_count: brain.note_count }
-          })),
-          next: CHOOSE
-        }
-      };
-    case "create":
-      return {
-        brain: {
-          status: step.status,
-          local_brains: step.localBrains,
-          next: step.localBrains === 0 ? CREATE : CREATE + migration(step.localBrains)
-        }
-      };
-    case "unavailable":
-      return { brain: { status: step.status, because: step.because } };
-    case "would-check":
-      return { brain: { status: step.status, next: WOULD_CHECK } };
-  }
-}
-var AWAITING, CHOOSE, CREATE, LOCAL2, notHeld, POINTER_CHECK_MS, WOULD_CHECK;
-var init_setup_brain = __esm({
-  "src/commands/setup-brain.ts"() {
-    "use strict";
-    init_api_client();
-    init_cloud_brain();
-    init_config();
-    init_credentials();
-    init_ui();
-    AWAITING = "After the user approves the sign-in, carry on with setup: `memgineering setup-state` says the next step. The brain to set up is one in the new layout: `memgineering brains` lists what the account holds and `memgineering use --brain <name>` points at one; when it holds none in the new layout, agree a name with the user and run `memgineering create <name> --areas --locale <ko|en>` \u2014 it claims the token, creates the brain, and points this machine at it.";
-    CHOOSE = "Ask the user which of these this machine should read, then run `memgineering use --brain <name>`. Show the note counts \u2014 they are how two names are told apart. Nothing is uploaded by switching. Then carry on with `memgineering setup-state`: a brain still in the old layout is brought into a new one during setup, never changed in place.";
-    CREATE = "This account holds no brains yet. Agree a name with the user and run `memgineering create <name> --areas --locale <ko|en>` (their language), then carry on with `memgineering setup-state` \u2014 what they want the brain to know about them comes in the interview, not as flags.";
-    LOCAL2 = "Nothing is connected yet. Keeping the brain on this computer: `memgineering init <empty-folder> --areas --locale <ko|en>` makes one and links it, then carry on with `memgineering setup-state` \u2014 notes they already keep are brought into it, never moved. An account can be added any time with `memgineering login`.";
-    notHeld = (name) => `This machine is pointed at \u201C${oneLine(name, WIDTH.title)}\u201D, a brain the account signed in now does not hold \u2014 it was chosen while another account was signed in \u2014 so recall and remember answer \`brain_not_found\` until another brain is chosen. The pointer was left as it is: it works again once the account that holds that brain signs in here. `;
-    POINTER_CHECK_MS = 3e3;
-    WOULD_CHECK = "A dry run asks nothing of the server. Run without --dry-run to learn whether the account already holds brains.";
-  }
-});
-
 // src/commands/setup-signin.ts
-import prompts5 from "prompts";
+import prompts from "prompts";
 async function runSignInStep(opts) {
   const summary = await signInSummary();
   if (summary.signedIn) return { status: "signed-in", displayName: summary.displayName };
@@ -15015,7 +15896,7 @@ async function runSignInStep(opts) {
   }
   if (opts.interactive) {
     printHuman(c.bold("\nmemgineering \u2014 setup\n"));
-    const { wants } = await prompts5({
+    const { wants } = await prompts({
       type: "toggle",
       name: "wants",
       message: "Sign in to a memgineering account first?",
@@ -15144,237 +16025,9 @@ var init_setup_signin = __esm({
   }
 });
 
-// src/lib/other-tools-record.ts
-import { createHash as createHash16 } from "crypto";
-import { mkdir as mkdir26, realpath as realpath5 } from "fs/promises";
-import { join as join48 } from "path";
-import { z as z41 } from "zod";
-function toolNameProblem(name) {
-  if (!NAME_PATTERN.test(name) || name.length > NAME_LONGEST)
-    return "it is not a plain lowercase name";
-  if (BUILT_IN_TOOL_NAMES.includes(name)) return "it is the name of a tool setup writes on its own";
-  return null;
-}
-function otherToolsPath() {
-  return join48(brandHome(), OTHER_TOOLS_FILE);
-}
-function toolsOf(read) {
-  return read.state === "unusable" ? null : read.tools;
-}
-function keptLine(kept) {
-  if (kept.length === 0) return null;
-  const names = kept.map((k) => k.name ?? "(no name)").join(", ");
-  return `${kept.length} entr${kept.length === 1 ? "y" : "ies"} in ${otherToolsPath()} ${kept.length === 1 ? "is" : "are"} kept as written and not managed (${names}): ${kept.length === 1 ? "it cannot" : "they cannot"} be read as a tool this release manages, or ${kept.length === 1 ? "repeats" : "repeat"} a name already recorded. ${kept.length === 1 ? "Its" : "Their"} instruction file stays out of what \`cleanup\` offers and \`survey\` counts.`;
-}
-function forgettingLine(forgetting) {
-  if (forgetting.length === 0) return null;
-  const names = forgetting.map((t) => t.name).join(", ");
-  const first = forgetting[0]?.name ?? "<name>";
-  return `Forgetting ${names} was started and not finished: it is marked in ${otherToolsPath()}, and setup leaves ${forgetting.length === 1 ? "that tool" : "those tools"} alone until it is. Run \`memgineering setup --agent --no-login --forget-other-tool ${shellWord(first)}\` to finish it.`;
-}
-function classify(raw) {
-  const tools = [];
-  const forgetting = [];
-  const kept = [];
-  const seen = /* @__PURE__ */ new Set();
-  const fileOf2 = (entry2) => isRecord3(entry2) && typeof entry2["file"] === "string" && entry2["file"] !== "" ? entry2["file"] : null;
-  const nameOf3 = (entry2) => isRecord3(entry2) && typeof entry2["name"] === "string" ? entry2["name"] : null;
-  for (const entry2 of raw) {
-    const parsed = OtherToolSchema.safeParse(entry2);
-    if (!parsed.success) {
-      kept.push({ why: "unreadable", name: nameOf3(entry2), file: fileOf2(entry2) });
-      continue;
-    }
-    const tool = parsed.data;
-    if (toolNameProblem(tool.name) !== null) {
-      kept.push({ why: "name_rule", name: tool.name, file: tool.file });
-      continue;
-    }
-    if (seen.has(tool.name)) {
-      kept.push({ why: "duplicate", name: tool.name, file: tool.file });
-      continue;
-    }
-    seen.add(tool.name);
-    if (tool.forgetting === true) {
-      forgetting.push(tool);
-      continue;
-    }
-    const { lead, ...rest } = tool;
-    tools.push(lead !== void 0 && LEADS.includes(lead) ? tool : rest);
-  }
-  return { tools, kept, forgetting };
-}
-function newerStep() {
-  return `Ask the person before updating, because an update installs software: if they agree, run \`memgineering update\` or ${updateWordsFor(CHEAP_UPDATE_STEP)}, then try again.`;
-}
-function problemOf2(read, path) {
-  if (read.state === "unreadable") {
-    const line3 = `memgineering could not read the record of tools added with --other-tool (${path}): ${read.why}. Nothing was changed, and no tool is treated as unmanaged.`;
-    const step2 = `Make ${shellWord(path)} readable by this account (ls -l shows its mode) or let its cloud folder download it, then run the command again. Do not delete it.`;
-    return {
-      state: "unreadable",
-      code: "other_tools_record_unreadable",
-      why: read.why,
-      path,
-      line: line3,
-      step: step2,
-      words: `${line3} ${step2}`
-    };
-  }
-  if (read.state === "newer") {
-    const line3 = `memgineering could not read the record of tools added with --other-tool (${path}): release ${read.writtenBy} of memgineering wrote it, which is newer than this copy (${VERSION}), in a shape this copy cannot read. Nothing was changed, and no tool is treated as unmanaged.`;
-    return {
-      state: "newer",
-      code: "other_tools_record_from_newer_release",
-      why: `release ${read.writtenBy} wrote it, newer than this copy (${VERSION})`,
-      path,
-      line: line3,
-      step: newerStep(),
-      words: `${line3} ${newerStep()}`
-    };
-  }
-  const line2 = `memgineering could not read the record of tools added with --other-tool (${path}): ${read.why}. Nothing was changed, and no tool is treated as unmanaged.`;
-  const aside = `${path}.kept-${createHash16("sha256").update(read.bytes).digest("hex").slice(0, 12)}`;
-  const step = `Ask the person. Either mend the file by hand, or start the record again: move it aside with \`mv -- ${shellWord(path)} ${shellWord(aside)}\` (a name made from the file's content, so an earlier kept file is never overwritten), then \`memgineering setup --agent --dry-run --json\` lists the instruction files setup wrote in \`unclaimed_guides\`; for each tool run \`memgineering setup --agent --no-login --other-tool <name> --guide-file <the file>\`.`;
-  return {
-    state: read.state,
-    code: "other_tools_record_damaged",
-    why: read.why,
-    path,
-    line: line2,
-    step,
-    words: `${line2} ${step}`
-  };
-}
-function skippedLine(problem) {
-  return `memgineering skipped the tools added with --other-tool: it could not read the record of them (${problem.path}): ${problem.why}. Their files were left as they are, and the rest of the run was done. ${problem.step}`;
-}
-function recordRefusal(problem) {
-  return new MemgError({
-    code: problem.code,
-    message: `nothing was done: ${problem.line}`,
-    hint: problem.step
-  });
-}
-async function readOtherTools() {
-  const path = otherToolsPath();
-  const read = await readJsonState(path, RecordSchema, VERSION);
-  if (read.state === "absent") return { state: "absent", tools: [], kept: [], forgetting: [] };
-  if (read.state === "ok") {
-    const entries = read.parsed.tools;
-    return { state: "ok", ...classify(entries) };
-  }
-  return { state: "unusable", problem: problemOf2(read, path) };
-}
-async function saveOtherTools(tools, opts = {}) {
-  const path = otherToolsPath();
-  const read = await readJsonState(path, RecordSchema, VERSION);
-  if (read.state !== "absent" && read.state !== "ok") throw recordRefusal(problemOf2(read, path));
-  const marker = higherRelease(read.state === "ok" ? markerOf(read.raw) : null, VERSION);
-  const wanted = new Map(tools.map((t) => [t.name, t]));
-  const rawEntries = read.state === "ok" ? read.parsed.tools : [];
-  const used = /* @__PURE__ */ new Set();
-  const next = [];
-  for (const entry2 of rawEntries) {
-    const parsed = OtherToolSchema.safeParse(entry2);
-    const name = parsed.success ? parsed.data.name : null;
-    const managed = name !== null && toolNameProblem(name) === null && !used.has(name);
-    if (!managed || name === null) {
-      next.push(entry2);
-      continue;
-    }
-    used.add(name);
-    const want = wanted.get(name);
-    if (opts.drop?.includes(name) === true) continue;
-    if (want === void 0 && parsed.success && parsed.data.forgetting === true) {
-      next.push(entry2);
-      continue;
-    }
-    if (want === void 0) continue;
-    const unknown2 = Object.fromEntries(
-      Object.entries(entry2).filter(([k]) => !KNOWN.includes(k))
-    );
-    next.push({ ...unknown2, ...want });
-  }
-  for (const tool of tools) if (!used.has(tool.name)) next.push(tool);
-  if (read.state === "absent" && next.length === 0) return;
-  const body = JSON.parse(JSON.stringify({ writtenBy: marker, tools: next }));
-  const out = read.state === "ok" ? mergeKeepingRaw({
-    schema: RecordSchema,
-    raw: read.raw,
-    parsed: read.parsed,
-    next: body,
-    identities: IDENTITIES2
-  }) : freshWrite(body);
-  await mkdir26(brandHome(), { recursive: true });
-  await writeThenRename(path, `${JSON.stringify(out, null, 2)}
-`);
-}
-async function managedGuidePaths(read) {
-  if (read.state === "unusable") return null;
-  const files2 = [
-    ...read.tools.map((t) => t.file),
-    ...read.forgetting.map((t) => t.file),
-    ...read.kept.flatMap((k) => k.file === null ? [] : [k.file])
-  ];
-  const out = [];
-  for (const file of files2) {
-    out.push(file);
-    const real = await realpath5(file).catch(() => null);
-    if (real !== null && real !== file) out.push(real);
-  }
-  return out;
-}
-var OTHER_TOOLS_FILE, OtherToolSchema, BUILT_IN_TOOL_NAMES, NAME_PATTERN, NAME_LONGEST, RecordSchema, KNOWN, IDENTITIES2, recordPathForMessages, LEADS;
-var init_other_tools_record = __esm({
-  "src/lib/other-tools-record.ts"() {
-    "use strict";
-    init_atomic();
-    init_brand();
-    init_errors();
-    init_version();
-    init_guarded_json();
-    init_config_words();
-    init_plugin_runtime();
-    init_shell_quote();
-    OTHER_TOOLS_FILE = "other-tools.json";
-    OtherToolSchema = z41.object({
-      name: z41.string().min(1),
-      /** The instruction file the guide block lives in. */
-      file: z41.string().min(1),
-      /** Where the sub-skills were copied. */
-      skillsDir: z41.string().min(1),
-      addedAt: z41.string(),
-      /**
-       * What setup put between the person's text and the block when it first added it (nothing, a newline, or a blank
-       * line), so taking the block out gives the file back byte for byte. Absent in a record made without it.
-       */
-      lead: z41.string().optional(),
-      /**
-       * Set while a forget is under way: the entry is marked first and removed last, so a forget that stops partway can be
-       * finished by running it again, and nothing else (a plain setup, the refresh, the upkeep) takes the tool up again.
-       */
-      forgetting: z41.boolean().optional()
-    });
-    BUILT_IN_TOOL_NAMES = ["claude", "codex", "gemini", "grok"];
-    NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
-    NAME_LONGEST = 32;
-    RecordSchema = z41.object({
-      writtenBy: z41.string().optional().catch(void 0),
-      tools: z41.array(z41.unknown()).default([])
-    });
-    KNOWN = Object.keys(OtherToolSchema.shape);
-    IDENTITIES2 = {
-      tools: (entry2) => isRecord3(entry2) && typeof entry2["name"] === "string" ? entry2["name"] : ""
-    };
-    recordPathForMessages = () => otherToolsPath();
-    LEADS = ["", "\n", "\n\n"];
-  }
-});
-
 // src/lib/survey.ts
-import { lstat as lstat10, readdir as readdir16, readFile as readFile45, realpath as realpath6, stat as stat18 } from "fs/promises";
-import { extname as extname3, isAbsolute as isAbsolute6, join as join49, sep as sep6 } from "path";
+import { lstat as lstat10, readdir as readdir13, readFile as readFile35, realpath as realpath6, stat as stat12 } from "fs/promises";
+import { extname as extname3, isAbsolute as isAbsolute4, join as join39, sep as sep4 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 import toml from "@iarna/toml";
 function countedIn(tool, kind) {
@@ -15433,7 +16086,7 @@ async function runSurvey(options = {}) {
     },
     skipped,
     projects: [...s.projects.keys()].sort(),
-    hint: hintFor2({
+    hint: hintFor({
       found: notes.length + memory.length + memoryTools,
       others,
       truncated: [...notes, ...memory].some((item) => item.truncated),
@@ -15449,11 +16102,11 @@ async function readConfig(s, id, base2, name, shownAs) {
   if (name !== void 0 && (name === "" || name === "." || name === ".." || /[/\\]/.test(name))) {
     return void 0;
   }
-  const path = join49(base2, ...entry2.path.replace("*", name ?? "").split("/"));
+  const path = join39(base2, ...entry2.path.replace("*", name ?? "").split("/"));
   if (s.readConfigs.has(path)) return void 0;
   s.readConfigs.add(path);
   const said2 = shownAs ?? path;
-  const info = await stat18(path).catch((err) => err);
+  const info = await stat12(path).catch((err) => err);
   if (info instanceof Error) {
     if (!isAbsence(info)) skip(s, said2, isDenial(info) ? "permission_denied" : "unreadable");
     return void 0;
@@ -15470,7 +16123,7 @@ async function readConfig(s, id, base2, name, shownAs) {
   }
   let raw;
   try {
-    raw = await readFile45(path, "utf8");
+    raw = await readFile35(path, "utf8");
   } catch (err) {
     skip(s, said2, isDenial(err) ? "permission_denied" : "unreadable");
     return void 0;
@@ -15545,22 +16198,22 @@ function withoutTrailingCommas(raw) {
   return out;
 }
 async function isDir2(path) {
-  return stat18(path).then(
+  return stat12(path).then(
     (info) => info.isDirectory(),
     () => false
   );
 }
 async function isBrainRoot(dir) {
-  const own = join49(dir, BRAND.vaultLedgerDir);
-  if (await isDir2(join49(own, "ledger"))) return true;
-  return stat18(join49(own, "layout.json")).then(
+  const own = join39(dir, BRAND.vaultLedgerDir);
+  if (await isDir2(join39(own, "ledger"))) return true;
+  return stat12(join39(own, "layout.json")).then(
     (info) => info.isFile(),
     () => false
   );
 }
 async function entriesOf(path) {
   try {
-    const entries = await readdir16(path, { withFileTypes: true });
+    const entries = await readdir13(path, { withFileTypes: true });
     return entries.map((e) => ({
       name: e.name,
       dir: e.isDirectory(),
@@ -15579,7 +16232,7 @@ async function tally(root, accept2, leaveOut = /* @__PURE__ */ new Set(), listed
     const { dir, depth } = stack.pop();
     let entries;
     try {
-      entries = await readdir16(dir, { withFileTypes: true });
+      entries = await readdir13(dir, { withFileTypes: true });
     } catch (err) {
       if (dir === root) return isDenial(err) ? "denied" : "gone";
       continue;
@@ -15593,7 +16246,7 @@ async function tally(root, accept2, leaveOut = /* @__PURE__ */ new Set(), listed
         break;
       }
       if (entry2.name.startsWith(".") || entry2.isSymbolicLink()) continue;
-      const full = join49(dir, entry2.name);
+      const full = join39(dir, entry2.name);
       if (entry2.isDirectory()) {
         if (entry2.name.toLowerCase() === BRAND.vaultLedgerDir && await isBrainRoot(dir)) {
           result.brains.push(dir);
@@ -15630,17 +16283,17 @@ async function surveyNoteFolders(s) {
     const listed = isObject(doc) && isObject(doc["vaults"]) ? Object.values(doc["vaults"]) : [];
     for (const vault of listed) {
       const path = isObject(vault) ? vault["path"] : void 0;
-      if (typeof path === "string" && isAbsolute6(path)) vaults.push({ path, foundBy: "obsidian" });
+      if (typeof path === "string" && isAbsolute4(path)) vaults.push({ path, foundBy: "obsidian" });
     }
   }
-  const icloud = join49(s.home, ...ICLOUD_OBSIDIAN.split("/"));
+  const icloud = join39(s.home, ...ICLOUD_OBSIDIAN.split("/"));
   for (const entry2 of await entriesOf(icloud) ?? []) {
     if (entry2.dir && !entry2.name.startsWith(".")) {
-      vaults.push({ path: join49(icloud, entry2.name), foundBy: "icloud" });
+      vaults.push({ path: join39(icloud, entry2.name), foundBy: "icloud" });
     }
   }
   for (const parent of [...VAULT_PARENTS, ...NOTE_FOLDER_NAMES]) {
-    const at2 = join49(s.home, ...parent.split("/").filter(Boolean));
+    const at2 = join39(s.home, ...parent.split("/").filter(Boolean));
     const entries = await entriesOf(at2);
     if (entries === null) {
       if (parent !== "") await deniedFolder(s, at2);
@@ -15648,14 +16301,14 @@ async function surveyNoteFolders(s) {
     }
     for (const entry2 of entries) {
       if (!entry2.dir || entry2.name.startsWith(".")) continue;
-      const child = join49(at2, entry2.name);
-      if (await isDir2(join49(child, ".obsidian")))
+      const child = join39(at2, entry2.name);
+      if (await isDir2(join39(child, ".obsidian")))
         vaults.push({ path: child, foundBy: "vault_marker" });
     }
   }
   const found = /* @__PURE__ */ new Map();
   for (const { path, foundBy } of vaults) {
-    const real = await realFolder2(path);
+    const real = await realFolder(path);
     if (real === null) {
       if (foundBy === "obsidian") skip(s, path, "missing");
     } else if (!found.has(real)) {
@@ -15663,31 +16316,31 @@ async function surveyNoteFolders(s) {
     }
   }
   const deepestFirst = [...found].sort(
-    ([a], [b]) => b.split(sep6).length - a.split(sep6).length || a.localeCompare(b)
+    ([a], [b]) => b.split(sep4).length - a.split(sep4).length || a.localeCompare(b)
   );
   for (const [real, foundBy] of deepestFirst) await noteFolder(s, real, foundBy);
   for (const name of NOTE_FOLDER_NAMES) {
-    const real = await realFolder2(join49(s.home, ...name.split("/")));
+    const real = await realFolder(join39(s.home, ...name.split("/")));
     if (real !== null) await noteFolder(s, real, "folder_name");
   }
 }
-async function realFolder2(path) {
+async function realFolder(path) {
   const real = await realpath6(path).catch(() => null);
   return real !== null && await isDir2(real) ? real : null;
 }
 async function deniedFolder(s, path) {
-  const err = await readdir16(path).then(
+  const err = await readdir13(path).then(
     () => null,
     (e) => e
   );
   if (err !== null && isDenial(err)) skip(s, path, "permission_denied");
 }
 async function noteFolder(s, real, foundBy) {
-  if (s.notes.some((n) => n.path === real || real.startsWith(n.path + sep6))) return;
+  if (s.notes.some((n) => n.path === real || real.startsWith(n.path + sep4))) return;
   const listedInside = new Set(
-    s.notes.map((n) => n.path).filter((path) => path.startsWith(real + sep6))
+    s.notes.map((n) => n.path).filter((path) => path.startsWith(real + sep4))
   );
-  const vault = await isDir2(join49(real, ".obsidian"));
+  const vault = await isDir2(join39(real, ".obsidian"));
   const counted = await tally(
     real,
     countedIn(null, "note_folder"),
@@ -15716,9 +16369,9 @@ async function noteFolder(s, real, foundBy) {
 async function projectRuleFilesIn(s, folder) {
   const out = /* @__PURE__ */ new Set();
   for (const project of s.projects.keys()) {
-    if (project !== folder && !project.startsWith(folder + sep6)) continue;
+    if (project !== folder && !project.startsWith(folder + sep4)) continue;
     for (const file of PROJECT_RULE_FILES) {
-      const real = await realpath6(join49(project, ...file.path.split("/"))).catch(() => null);
+      const real = await realpath6(join39(project, ...file.path.split("/"))).catch(() => null);
       if (real !== null) out.add(real);
     }
   }
@@ -15732,7 +16385,7 @@ async function botLocations(home, limit = MAX_BOT_FOLDERS) {
     const names = (await entriesOf(parent) ?? []).map((e) => e.name).filter(want).sort();
     const out = [];
     for (const name of names) {
-      if (!await isDir2(join49(parent, name))) continue;
+      if (!await isDir2(join39(parent, name))) continue;
       if (out.length >= limit) {
         truncated.push(parent);
         break;
@@ -15742,33 +16395,33 @@ async function botLocations(home, limit = MAX_BOT_FOLDERS) {
     return out;
   };
   for (const rel of HERMES_HOMES) {
-    const base2 = join49(home, ...rel.split("/"));
+    const base2 = join39(home, ...rel.split("/"));
     if (!await isDir2(base2)) continue;
     states.push(base2);
     homes.push({ tool: "hermes", path: base2 });
-    const profiles = join49(base2, "profiles");
+    const profiles = join39(base2, "profiles");
     for (const name of await children(profiles, (n) => HERMES_PROFILE_ID.test(n))) {
-      homes.push({ tool: "hermes", path: join49(profiles, name) });
+      homes.push({ tool: "hermes", path: join39(profiles, name) });
     }
   }
-  const openclaw = join49(home, OPENCLAW_STATE);
+  const openclaw = join39(home, OPENCLAW_STATE);
   if (await isDir2(openclaw)) {
     states.push(openclaw);
-    if (await isDir2(join49(openclaw, "workspace"))) {
-      homes.push({ tool: "openclaw", path: join49(openclaw, "workspace") });
+    if (await isDir2(join39(openclaw, "workspace"))) {
+      homes.push({ tool: "openclaw", path: join39(openclaw, "workspace") });
     }
     for (const name of await children(
       openclaw,
       (n) => n.startsWith("workspace-") && n.length > 10
     )) {
-      homes.push({ tool: "openclaw", path: join49(openclaw, name) });
+      homes.push({ tool: "openclaw", path: join39(openclaw, name) });
     }
   }
   for (const name of await children(home, (n) => OPENCLAW_PROFILE_STATE.test(n))) {
-    const state = join49(home, name);
+    const state = join39(home, name);
     states.push(state);
-    if (await isDir2(join49(state, "workspace")))
-      homes.push({ tool: "openclaw", path: join49(state, "workspace") });
+    if (await isDir2(join39(state, "workspace")))
+      homes.push({ tool: "openclaw", path: join39(state, "workspace") });
   }
   return { states, homes, truncated };
 }
@@ -15778,12 +16431,12 @@ async function surveyBots(s) {
   for (const bot of where.homes) {
     const files2 = bot.tool === "hermes" ? HERMES_FILES : OPENCLAW_FILES;
     for (const file of files2) {
-      await ruleFile(s, join49(bot.path, ...file.path.split("/")), bot.tool, IN_HOME, file.kind);
+      await ruleFile(s, join39(bot.path, ...file.path.split("/")), bot.tool, IN_HOME, file.kind);
     }
     if (bot.tool === "openclaw") {
       await memoryFolder(
         s,
-        join49(bot.path, OPENCLAW_MEMORY_FOLDER),
+        join39(bot.path, OPENCLAW_MEMORY_FOLDER),
         { tool: "openclaw", kind: "memory_folder", accept: countedIn("openclaw", "memory_folder") },
         IN_HOME
       );
@@ -15797,14 +16450,14 @@ async function surveyBots(s) {
 }
 async function surveyGlobalMemory(s) {
   for (const file of GLOBAL_RULE_FILES) {
-    await ruleFile(s, join49(s.home, ...file.path.split("/")), file.tool, IN_HOME);
+    await ruleFile(s, join39(s.home, ...file.path.split("/")), file.tool, IN_HOME);
   }
   for (const folder of GLOBAL_FOLDERS) {
-    await memoryFolder(s, join49(s.home, ...folder.path.split("/")), folder, IN_HOME);
+    await memoryFolder(s, join39(s.home, ...folder.path.split("/")), folder, IN_HOME);
   }
 }
 async function ruleFile(s, path, tool, place2, kind = "rule_file") {
-  const info = await stat18(path).catch((err) => err);
+  const info = await stat12(path).catch((err) => err);
   if (info instanceof Error) {
     if (isDenial(info)) skip(s, path, "permission_denied");
     return;
@@ -15877,13 +16530,13 @@ async function decodeFrom(s, dir, rest, budget) {
   if (names === null) return null;
   const fits = names.map((n) => ({ n, encoded: claudeProjectName(n) })).filter(({ encoded }) => encoded !== "" && (rest === encoded || rest.startsWith(`${encoded}-`))).sort((a, b) => b.encoded.length - a.encoded.length);
   for (const { n, encoded } of fits) {
-    const found = await decodeFrom(s, join49(dir, n), rest.slice(encoded.length + 1), budget);
+    const found = await decodeFrom(s, join39(dir, n), rest.slice(encoded.length + 1), budget);
     if (found !== null) return found;
   }
   return null;
 }
 async function addProject(s, recorded) {
-  if (!isAbsolute6(recorded)) return null;
+  if (!isAbsolute4(recorded)) return null;
   const real = await realpath6(recorded).catch(() => null);
   if (real === null || !await isDir2(real)) return null;
   if (!s.projects.has(real)) {
@@ -15899,7 +16552,7 @@ async function surveyToolConfigs(s) {
   const home = s.home;
   const known = [];
   const state = await readConfig(s, "claudeState", home);
-  const stateFile = join49(home, ".claude.json");
+  const stateFile = join39(home, ".claude.json");
   if (isObject(state)) {
     addServers(s, "claude", state["mcpServers"], stateFile, IN_HOME);
     if (isObject(state["projects"])) {
@@ -15912,14 +16565,14 @@ async function surveyToolConfigs(s) {
           "claude",
           entry2["mcpServers"],
           stateFile,
-          aboutProject(real ?? (isAbsolute6(path) ? path : null))
+          aboutProject(real ?? (isAbsolute4(path) ? path : null))
         );
       }
     }
   }
   const codex = await readConfig(s, "codexConfig", home);
   if (isObject(codex)) {
-    addServers(s, "codex", codex["mcp_servers"], join49(home, ".codex", "config.toml"), IN_HOME);
+    addServers(s, "codex", codex["mcp_servers"], join39(home, ".codex", "config.toml"), IN_HOME);
     if (isObject(codex["projects"])) known.push(...Object.keys(codex["projects"]));
   }
   const trusted = await readConfig(s, "geminiTrusted", home);
@@ -15929,7 +16582,7 @@ async function surveyToolConfigs(s) {
     "cursorWorkspacesWindows",
     "cursorWorkspacesLinux"
   ]) {
-    const storage = join49(home, ...CONFIG[id].path.split("/*/")[0].split("/"));
+    const storage = join39(home, ...CONFIG[id].path.split("/*/")[0].split("/"));
     const workspaces = (await entriesOf(storage) ?? []).filter((e) => e.dir);
     if (workspaces.length > MAX_WORKSPACES) skip(s, storage, "too_many");
     for (const workspace of workspaces.slice(0, MAX_WORKSPACES)) {
@@ -15944,45 +16597,45 @@ async function surveyToolConfigs(s) {
   }
   for (const path of known) await addProject(s, path);
   const byName = new Map(known.map((path) => [claudeProjectName(path), path]));
-  const projectsDir = join49(home, ".claude", "projects");
+  const projectsDir = join39(home, ".claude", "projects");
   for (const entry2 of await entriesOf(projectsDir) ?? []) {
     if (!entry2.dir) continue;
     const recorded = byName.get(entry2.name) ?? await decodeClaudeProject(s, entry2.name);
     const real = recorded === null ? null : await addProject(s, recorded);
     await memoryFolder(
       s,
-      join49(projectsDir, entry2.name, "memory"),
+      join39(projectsDir, entry2.name, "memory"),
       { tool: "claude", kind: "memory_folder", accept: countedIn("claude", "memory_folder") },
       aboutProject(real ?? recorded),
       "project"
     );
   }
   const settings = await readConfig(s, "claudeSettings", home);
-  addHooks(s, "claude", settings, join49(home, ".claude", "settings.json"), IN_HOME);
-  addPlugins(s, enabledPlugins(settings), join49(home, ".claude", "settings.json"), IN_HOME);
+  addHooks(s, "claude", settings, join39(home, ".claude", "settings.json"), IN_HOME);
+  addPlugins(s, enabledPlugins(settings), join39(home, ".claude", "settings.json"), IN_HOME);
   const installed2 = await readConfig(s, "claudePlugins", home);
   addPlugins(
     s,
     installedPlugins(installed2),
-    join49(home, ".claude", "plugins", "installed_plugins.json"),
+    join39(home, ".claude", "plugins", "installed_plugins.json"),
     IN_HOME
   );
   addHooks(
     s,
     "codex",
     await readConfig(s, "codexHooks", home),
-    join49(home, ".codex", "hooks.json"),
+    join39(home, ".codex", "hooks.json"),
     IN_HOME
   );
-  const grokHooks = join49(home, ".grok", "hooks");
+  const grokHooks = join39(home, ".grok", "hooks");
   for (const entry2 of await entriesOf(grokHooks) ?? []) {
     if (!entry2.file || !entry2.name.endsWith(".json") || entry2.name === OWN_GROK_HOOKS) continue;
     const stem = entry2.name.slice(0, -".json".length);
-    const shown = shownName(stem) === stem ? join49(grokHooks, entry2.name) : grokHooks;
+    const shown = shownName(stem) === stem ? join39(grokHooks, entry2.name) : grokHooks;
     addHooks(s, "grok", await readConfig(s, "grokHooks", home, stem, shown), shown, IN_HOME);
   }
   const gemini = await readConfig(s, "geminiSettings", home);
-  const geminiFile = join49(home, ".gemini", "settings.json");
+  const geminiFile = join39(home, ".gemini", "settings.json");
   if (isObject(gemini)) addServers(s, "gemini", gemini["mcpServers"], geminiFile, IN_HOME);
   addHooks(s, "gemini", gemini, geminiFile, IN_HOME);
   for (const [id, tool] of [
@@ -15994,9 +16647,9 @@ async function surveyToolConfigs(s) {
   ]) {
     const doc = await readConfig(s, id, home);
     if (isObject(doc))
-      addServers(s, tool, doc["mcpServers"], join49(home, ...CONFIG[id].path.split("/")), IN_HOME);
+      addServers(s, tool, doc["mcpServers"], join39(home, ...CONFIG[id].path.split("/")), IN_HOME);
   }
-  const extensions = join49(home, ".gemini", "extensions");
+  const extensions = join39(home, ".gemini", "extensions");
   for (const entry2 of await entriesOf(extensions) ?? []) {
     if (!entry2.dir || entry2.name.startsWith(".") || isOwnName(entry2.name)) continue;
     s.connections.push({
@@ -16008,7 +16661,7 @@ async function surveyToolConfigs(s) {
       scope: "global",
       project: null,
       inside_project_folder: false,
-      config: shownName(entry2.name) === entry2.name ? join49(extensions, entry2.name) : extensions,
+      config: shownName(entry2.name) === entry2.name ? join39(extensions, entry2.name) : extensions,
       memory_related: looksMemoryRelated([shownName(entry2.name)])
     });
   }
@@ -16016,16 +16669,16 @@ async function surveyToolConfigs(s) {
 async function surveyProjects(s) {
   for (const project of s.projects.keys()) {
     for (const file of PROJECT_RULE_FILES) {
-      await ruleFile(s, join49(project, ...file.path.split("/")), file.tool, inProject(project));
+      await ruleFile(s, join39(project, ...file.path.split("/")), file.tool, inProject(project));
     }
     for (const folder of PROJECT_FOLDERS) {
-      await memoryFolder(s, join49(project, ...folder.path.split("/")), folder, inProject(project));
+      await memoryFolder(s, join39(project, ...folder.path.split("/")), folder, inProject(project));
     }
     const mcp = await readConfig(s, "projectMcp", project);
     if (isObject(mcp))
-      addServers(s, "claude", mcp["mcpServers"], join49(project, ".mcp.json"), inProject(project));
+      addServers(s, "claude", mcp["mcpServers"], join39(project, ".mcp.json"), inProject(project));
     for (const id of ["projectClaudeSettings", "projectClaudeLocal"]) {
-      const config = join49(project, ...CONFIG[id].path.split("/"));
+      const config = join39(project, ...CONFIG[id].path.split("/"));
       const doc = await readConfig(s, id, project);
       addHooks(s, "claude", doc, config, inProject(project));
       addPlugins(s, enabledPlugins(doc), config, inProject(project));
@@ -16036,7 +16689,7 @@ async function surveyProjects(s) {
         s,
         "cursor",
         cursor["mcpServers"],
-        join49(project, ".cursor", "mcp.json"),
+        join39(project, ".cursor", "mcp.json"),
         inProject(project)
       );
     }
@@ -16270,7 +16923,7 @@ function domainOf(url) {
 function looksMemoryRelated(words) {
   return words.some((word) => word !== "" && MEMORY_LIKE.some((re) => re.test(word)));
 }
-function hintFor2(r) {
+function hintFor(r) {
   const unseen = r.skipped.filter((entry2) => entry2.reason !== "missing");
   const parts2 = [];
   if (r.found === 0) {
@@ -16687,20 +17340,20 @@ var init_survey = __esm({
 // src/lib/other-tool.ts
 import { randomBytes as randomBytes2 } from "crypto";
 import {
-  access as access3,
+  access as access2,
   chmod as chmod2,
   chown,
-  constants as constants4,
+  constants as constants3,
   lstat as lstat11,
-  readdir as readdir17,
-  readFile as readFile46,
+  readdir as readdir14,
+  readFile as readFile36,
   realpath as realpath7,
-  rename as rename6,
-  rm as rm14,
-  stat as stat19,
-  writeFile as writeFile21
+  rename as rename5,
+  rm as rm12,
+  stat as stat13,
+  writeFile as writeFile13
 } from "fs/promises";
-import { basename as basename9, dirname as dirname20, extname as extname4, isAbsolute as isAbsolute7, join as join50, sep as sep7 } from "path";
+import { basename as basename7, dirname as dirname14, extname as extname4, isAbsolute as isAbsolute5, join as join40, sep as sep5 } from "path";
 function checkName(raw) {
   const name = raw.trim().toLowerCase();
   if (!NAME_PATTERN.test(name) || name.length > NAME_LONGEST) {
@@ -16713,7 +17366,7 @@ function checkName(raw) {
 }
 function expandHome(path) {
   if (path === "~") return agentHome();
-  if (path.startsWith("~/") || path.startsWith(`~${sep7}`)) return join50(agentHome(), path.slice(2));
+  if (path.startsWith("~/") || path.startsWith(`~${sep5}`)) return join40(agentHome(), path.slice(2));
   return path;
 }
 function maskForeignMarkers(text) {
@@ -16777,7 +17430,7 @@ function leadFor(existing) {
   return existing.endsWith("\n") ? "\n" : "\n\n";
 }
 function hasInstructionName(file) {
-  const name = basename9(file).toLowerCase();
+  const name = basename7(file).toLowerCase();
   const ext = extname4(name);
   const stem = ext === "" ? name : name.slice(0, name.length - ext.length);
   const bare = (n) => n.replace(/^\./, "");
@@ -16815,12 +17468,12 @@ async function inspectGuideFile(file, opts = {}) {
   if (typeof process.getuid === "function" && info.uid !== process.getuid()) {
     return { reason: "foreign_owner" };
   }
-  const writable = await access3(file, constants4.W_OK | constants4.R_OK).then(
+  const writable = await access2(file, constants3.W_OK | constants3.R_OK).then(
     () => true,
     () => false
   );
   if (!writable) return { reason: "not_writable" };
-  const raw = await readFile46(file).catch(() => null);
+  const raw = await readFile36(file).catch(() => null);
   if (raw === null) return { reason: "unreadable" };
   if (raw.includes(0) || !Buffer.from(raw.toString("utf8"), "utf8").equals(raw)) {
     return { reason: "not_text" };
@@ -16844,7 +17497,7 @@ async function writeGuideFile(path, content, before) {
   const temp = `${path}.${randomBytes2(6).toString("hex")}.tmp`;
   let made = false;
   try {
-    await writeFile21(temp, content, { encoding: "utf8", mode: 384, flag: "wx" });
+    await writeFile13(temp, content, { encoding: "utf8", mode: 384, flag: "wx" });
     made = true;
     await chown(temp, info.uid, info.gid).catch(() => {
       throw new WriteRefusal(
@@ -16855,11 +17508,11 @@ async function writeGuideFile(path, content, before) {
       );
     });
     await chmod2(temp, info.mode & 4095);
-    const now = await readFile46(path, "utf8").catch(() => null);
+    const now = await readFile36(path, "utf8").catch(() => null);
     if (now !== before) return changed2();
-    await rename6(temp, path);
+    await rename5(temp, path);
   } catch (err) {
-    if (made) await rm14(temp, { force: true });
+    if (made) await rm12(temp, { force: true });
     if (err instanceof MemgError) throw err;
     const code = err.code;
     if (code === "EEXIST") return changed2();
@@ -16867,45 +17520,45 @@ async function writeGuideFile(path, content, before) {
       "failed",
       `${path} could not be rewritten${code === void 0 ? "" : ` (${code})`}`,
       "Make the folder it is in writable for this user, or run setup as the user it belongs to, then run it again. Nothing was changed in the file.",
-      `Make the folder ${dirname20(path)} writable for this user (a new copy is written beside the file and put in its place, so the file's own permissions do not decide it), or run setup as the user the file belongs to`
+      `Make the folder ${dirname14(path)} writable for this user (a new copy is written beside the file and put in its place, so the file's own permissions do not decide it), or run setup as the user the file belongs to`
     );
   }
 }
 function insidePath(child, parent, fold3) {
   const c2 = fold3 ? foldKey(child) : child;
   const p = fold3 ? foldKey(parent) : parent;
-  return c2 === p || c2.startsWith(p.endsWith(sep7) ? p : p + sep7);
+  return c2 === p || c2.startsWith(p.endsWith(sep5) ? p : p + sep5);
 }
 async function realLocation(path) {
   const rest = [];
   let head = path;
   for (; ; ) {
     try {
-      return join50(await realpath7(head), ...rest.reverse());
+      return join40(await realpath7(head), ...rest.reverse());
     } catch {
-      const parent = dirname20(head);
+      const parent = dirname14(head);
       if (parent === head) return path;
-      rest.push(basename9(head));
+      rest.push(basename7(head));
       head = parent;
     }
   }
 }
 async function caseInsensitiveAt(path) {
   let dir = await realLocation(path);
-  while (!await stat19(dir).then(
+  while (!await stat13(dir).then(
     () => true,
     () => false
   )) {
-    const parent = dirname20(dir);
+    const parent = dirname14(dir);
     if (parent === dir) return true;
     dir = parent;
   }
-  for (; dirname20(dir) !== dir; dir = dirname20(dir)) {
-    const name = basename9(dir);
+  for (; dirname14(dir) !== dir; dir = dirname14(dir)) {
+    const name = basename7(dir);
     const other = swapCase(name);
     if (other === name) continue;
-    const a = await stat19(dir).catch(() => null);
-    const b = await stat19(join50(dirname20(dir), other)).catch(() => null);
+    const a = await stat13(dir).catch(() => null);
+    const b = await stat13(join40(dirname14(dir), other)).catch(() => null);
     return b !== null && a !== null && a.ino === b.ino && a.dev === b.dev;
   }
   return true;
@@ -16916,17 +17569,17 @@ async function brainAround(path, cfg, fold3, folder) {
     ...cfg.brain.default ? [cfg.brain.default] : []
   ];
   for (const root of roots) {
-    if (!isAbsolute7(root)) continue;
+    if (!isAbsolute5(root)) continue;
     const real = await realLocation(root);
     if (insidePath(path, real, fold3) || folder && insidePath(real, path, fold3)) return true;
   }
-  for (let dir = folder ? path : dirname20(path); ; dir = dirname20(dir)) {
+  for (let dir = folder ? path : dirname14(path); ; dir = dirname14(dir)) {
     if (await isBrainRoot(dir)) return true;
-    if (dirname20(dir) === dir) break;
+    if (dirname14(dir) === dir) break;
   }
   if (folder) {
-    for (const name of await readdir17(path).catch(() => [])) {
-      if (await isBrainRoot(join50(path, name))) return true;
+    for (const name of await readdir14(path).catch(() => [])) {
+      if (await isBrainRoot(join40(path, name))) return true;
     }
   }
   return false;
@@ -16934,9 +17587,9 @@ async function brainAround(path, cfg, fold3, folder) {
 async function placeProblem(path, what, tools, cfg, others, self) {
   const fold3 = await caseInsensitiveAt(path);
   for (const tool of tools) {
-    const toolHome = await realLocation(join50(agentHome(), tool.dir));
+    const toolHome = await realLocation(join40(agentHome(), tool.dir));
     if (!insidePath(path, toolHome, fold3)) continue;
-    const hubReal = await realLocation(join50(agentHome(), ...tool.hubFile.split("/")));
+    const hubReal = await realLocation(join40(agentHome(), ...tool.hubFile.split("/")));
     const hub = what === "file" && samePath(path, hubReal, fold3);
     return {
       message: hub ? `${path} is the guide file of ${tool.label}, which setup already writes` : `${path} is inside the folder of ${tool.label}, which setup already writes`,
@@ -16951,7 +17604,7 @@ async function placeProblem(path, what, tools, cfg, others, self) {
   }
   const own = await realLocation(brandHome());
   if (insidePath(path, own, fold3)) {
-    const ours = join50(own, "other-tools", self);
+    const ours = join40(own, "other-tools", self);
     if (what === "file" || !insidePath(path, ours, fold3)) {
       return {
         message: `${path} is inside memgineering's own folder`,
@@ -16973,7 +17626,7 @@ async function placeProblem(path, what, tools, cfg, others, self) {
 }
 async function lacksRecordOfWrite(tool, cfg) {
   if (cfg.system.installed[installedKeyOf(tool.file)] !== void 0) return false;
-  const text = await readFile46(tool.file, "utf8").catch(() => null);
+  const text = await readFile36(tool.file, "utf8").catch(() => null);
   return text !== null && ownLineMarkers(text).starts.length > 0;
 }
 function fileProblem(file, problem) {
@@ -17094,7 +17747,7 @@ async function resolveRequest(flags, deps) {
     );
   }
   const file = expandHome(flags.guideFile);
-  if (!isAbsolute7(file)) {
+  if (!isAbsolute5(file)) {
     return refuse2(
       `${flags.guideFile} is not a full path`,
       "Pass the full path of the file, or one starting with `~/`: a relative path depends on where the command happens to run."
@@ -17105,7 +17758,7 @@ async function resolveRequest(flags, deps) {
   const here = await realLocation(file);
   const place2 = await placeProblem(here, "file", deps.tools, deps.cfg, deps.others, name);
   if (place2 !== null) return refuse2(place2.message, place2.hint);
-  if (await cannotWriteIn(dirname20(here))) {
+  if (await cannotWriteIn(dirname14(here))) {
     return refuse2(
       `${here} cannot be rewritten: the folder it is in cannot be written by this user`,
       "Setup replaces the file by writing a new copy beside it. Make that folder writable for this user, or run setup as the user the folder belongs to, then run the command again."
@@ -17121,8 +17774,8 @@ async function resolveRequest(flags, deps) {
       return refuse2(`${file} is already managed as ${other.name}`, NAME_TAKEN(other.name));
     }
   }
-  const skillsGiven = flags.skillsDir === void 0 ? same?.skillsDir ?? join50(brandHome(), "other-tools", name, "skills") : expandHome(flags.skillsDir);
-  if (!isAbsolute7(skillsGiven)) {
+  const skillsGiven = flags.skillsDir === void 0 ? same?.skillsDir ?? join40(brandHome(), "other-tools", name, "skills") : expandHome(flags.skillsDir);
+  if (!isAbsolute5(skillsGiven)) {
     return refuse2(
       `${flags.skillsDir} is not a full path`,
       "Pass the full path of the folder, or one starting with `~/`."
@@ -17163,7 +17816,7 @@ async function skillsProblem(skillsReal, tools, cfg, others, self) {
   const own = await placeProblem(skillsReal, "skills", tools, cfg, others, self);
   if (own !== null) return own;
   for (const skill of BRAND.subSkills) {
-    const under = join50(skillsReal, skill);
+    const under = join40(skillsReal, skill);
     if (!(await lstat11(under).catch(() => null))?.isSymbolicLink()) continue;
     const found = await placeProblem(await realLocation(under), "skills", tools, cfg, others, self);
     if (found !== null) return found;
@@ -17179,21 +17832,21 @@ async function placeChanged(tool, tools, cfg, others) {
 async function cannotWriteIn(path) {
   let dir = path;
   for (; ; ) {
-    const info = await stat19(dir).catch(() => null);
+    const info = await stat13(dir).catch(() => null);
     if (info !== null) {
       if (!info.isDirectory()) return true;
-      return !await access3(dir, constants4.W_OK | constants4.X_OK).then(
+      return !await access2(dir, constants3.W_OK | constants3.X_OK).then(
         () => true,
         () => false
       );
     }
-    const parent = dirname20(dir);
+    const parent = dirname14(dir);
     if (parent === dir) return true;
     dir = parent;
   }
 }
 async function isFolder(path) {
-  return stat19(path).then(
+  return stat13(path).then(
     (info) => info.isDirectory(),
     () => false
   );
@@ -17294,2067 +17947,16 @@ var init_other_tool = __esm({
   }
 });
 
-// src/lib/guidance-store.ts
-var guidance_store_exports = {};
-__export(guidance_store_exports, {
-  bearsOurText: () => bearsOurText,
-  claimGuidanceUpkeepToday: () => claimGuidanceUpkeepToday,
-  configMtimeNow: () => configMtimeNow,
-  dayOf: () => dayOf,
-  emptyLeft: () => emptyLeft,
-  hasLeft: () => hasLeft,
-  markSaid: () => markSaid,
-  mergeStore: () => mergeStore,
-  pendingLeft: () => pendingLeft,
-  readNotNow: () => readNotNow,
-  readStore: () => readStore,
-  storeOfThisMachine: () => storeOfThisMachine,
-  trustedStore: () => trustedStore,
-  withStoreLock: () => withStoreLock,
-  workerWritten: () => workerWritten,
-  writeNotNow: () => writeNotNow,
-  writeOtherFields: () => writeOtherFields,
-  writeStore: () => writeStore,
-  writeStoreDetailed: () => writeStoreDetailed
-});
-import { lstat as lstat12, mkdir as mkdir27, readFile as readFile47, stat as stat20 } from "fs/promises";
-import { join as join51 } from "path";
-import semver6 from "semver";
-function bearsOurText(onDisk, recorded, worker) {
-  return onDisk === recorded || onDisk === worker;
-}
-function workerWritten(store) {
-  const out = {};
-  for (const state of Object.values(store?.tools ?? {})) Object.assign(out, state.written);
-  return out;
-}
-function hasLeft(left) {
-  return left.untrusted || left.autoUpdateOff || left.differs.length > 0 || left.markers.length > 0 || left.links.length > 0 || left.unwritable.length > 0 || left.odd.length > 0 || left.hookFiles.length > 0 || left.failed.length > 0 || left.hookQuestion.length > 0 || left.behind.length > 0;
-}
-function pendingLeft(store) {
-  return { ...store.left, hookFiles: store.left.hookFiles.filter((f) => !store.told.includes(f)) };
-}
-function parseEffects(raw) {
-  return {
-    files: strings2(raw.files),
-    edited: strings2(raw.edited),
-    hooksAdded: strings2(raw.hooksAdded),
-    hooksRemoved: strings2(raw.hooksRemoved)
-  };
-}
-async function plainText(path) {
-  const info = await lstat12(path).catch(() => null);
-  if (info === null || !info.isFile()) return null;
-  return readFile47(path, "utf8").catch(() => null);
-}
-function parseTools(raw) {
-  const out = {};
-  if (raw === null || typeof raw !== "object") return out;
-  for (const [id, value] of Object.entries(raw)) {
-    const v = value;
-    if (v === null || typeof v !== "object") continue;
-    if (!validVersion(v.text) || !validVersion(v.hooks)) continue;
-    const written = {};
-    if (v.written !== null && typeof v.written === "object") {
-      for (const [k, h] of Object.entries(v.written)) if (typeof h === "string") written[k] = h;
-    }
-    out[id] = { text: v.text, hooks: v.hooks, written };
-  }
-  return out;
-}
-function parseOthers(raw) {
-  if (!Array.isArray(raw)) return void 0;
-  const out = [];
-  for (const e of raw) {
-    if (e === null || typeof e !== "object") continue;
-    if (typeof e.name !== "string" || !OTHER_NAME.test(e.name)) continue;
-    if (typeof e.fp !== "string" || !OTHER_FP.test(e.fp)) continue;
-    if (!validVersion(e.release)) continue;
-    if (typeof e.state !== "string" || !OTHER_STATES.includes(e.state)) continue;
-    const entry2 = {
-      name: e.name,
-      fp: e.fp,
-      release: e.release,
-      state: e.state
-    };
-    if (typeof e.code === "string" && OTHER_CODE.test(e.code)) entry2.code = e.code;
-    out.push(entry2);
-  }
-  return out;
-}
-function parseOtherEffects(raw) {
-  if (!Array.isArray(raw)) return void 0;
-  const out = [];
-  const whats = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string" && OTHER_WHAT.test(x)) : [];
-  for (const e of raw) {
-    if (e === null || typeof e !== "object") continue;
-    if (typeof e.name !== "string" || !OTHER_NAME.test(e.name)) continue;
-    if (typeof e.fp !== "string" || !OTHER_FP.test(e.fp)) continue;
-    if (!validVersion(e.release)) continue;
-    out.push({
-      name: e.name,
-      fp: e.fp,
-      release: e.release,
-      files: whats(e.files),
-      edited: whats(e.edited)
-    });
-  }
-  return out;
-}
-async function readStore() {
-  try {
-    const text = await plainText(storePath());
-    if (text === null) return null;
-    const p = JSON.parse(text);
-    if (!validVersion(p.version) || typeof p.computer !== "string") return null;
-    const left = { ...emptyLeft(), ...p.left ?? {} };
-    for (const key2 of [
-      "differs",
-      "markers",
-      "links",
-      "unwritable",
-      "odd",
-      "hookFiles",
-      "failed",
-      "hookQuestion",
-      "behind"
-    ]) {
-      left[key2] = strings2(left[key2]);
-    }
-    const effects = p.effects ?? null;
-    return {
-      version: p.version,
-      stamp: typeof p.stamp === "string" ? p.stamp : null,
-      computer: p.computer,
-      agentHome: typeof p.agentHome === "string" ? p.agentHome : "",
-      checkedDay: typeof p.checkedDay === "string" ? p.checkedDay : null,
-      configMtime: typeof p.configMtime === "number" ? p.configMtime : null,
-      tools: parseTools(p.tools),
-      left: {
-        ...left,
-        untrusted: left.untrusted === true,
-        autoUpdateOff: left.autoUpdateOff === true
-      },
-      effects: effects === null || effects.yes === void 0 || effects.noHooks === void 0 ? null : {
-        toolIds: strings2(effects.toolIds),
-        yes: parseEffects(effects.yes),
-        noHooks: parseEffects(effects.noHooks)
-      },
-      refreshed: strings2(p.refreshed),
-      refreshedSaid: p.refreshedSaid === true,
-      told: strings2(p.told),
-      history: strings2(p.history),
-      pluginIn: strings2(p.pluginIn),
-      ...otherFieldsOf(p)
-    };
-  } catch {
-    return null;
-  }
-}
-function otherFieldsOf(p) {
-  const others = parseOthers(p.others);
-  const otherEffects = parseOtherEffects(p.otherEffects);
-  return {
-    ...others === void 0 ? {} : { others },
-    ...otherEffects === void 0 ? {} : { otherEffects },
-    ...typeof p.otherLookDay === "string" && DAY.test(p.otherLookDay) ? { otherLookDay: p.otherLookDay } : {}
-  };
-}
-async function trustedStore(cfg) {
-  const store = await readStore();
-  if (store === null) return null;
-  if (store.stamp !== stampOf(cfg)) return null;
-  if (store.agentHome !== agentHome()) return null;
-  if (store.computer !== await computerId().catch(() => "")) return null;
-  return store;
-}
-async function storeOfThisMachine() {
-  const store = await readStore();
-  if (store === null) return null;
-  if (store.agentHome !== agentHome()) return null;
-  if (store.computer !== await computerId().catch(() => "")) return null;
-  return store;
-}
-function withStoreLock(fn, waitMs, keepFresh = false) {
-  return withPathLock(join51(brandHome(), LOCK_FILE), fn, waitMs, keepFresh).catch(
-    whenLockNotMade(() => null)
-  );
-}
-function mergeStore(existing, w) {
-  const sameMachine = existing !== null && existing.computer === w.computer && existing.agentHome === w.agentHome;
-  if (existing !== null && sameMachine && semver6.lt(w.version, existing.version)) return null;
-  const sameStamp = sameMachine && existing.stamp === w.stamp;
-  const tools = {};
-  const ids = /* @__PURE__ */ new Set([...Object.keys(w.tools), ...Object.keys(sameMachine ? existing.tools : {})]);
-  for (const id of ids) {
-    const a = sameMachine ? existing.tools[id] : void 0;
-    const b = w.tools[id];
-    if (a === void 0 && b !== void 0) tools[id] = b;
-    else if (b === void 0 && a !== void 0) tools[id] = a;
-    else if (a !== void 0 && b !== void 0) {
-      tools[id] = {
-        text: higher(a.text, b.text),
-        hooks: higher(a.hooks, b.hooks),
-        written: b.replaceWritten === true ? b.written : { ...a.written, ...b.written }
-      };
-    }
-  }
-  return {
-    version: sameMachine ? higher(existing.version, w.version) : w.version,
-    stamp: w.stamp,
-    computer: w.computer,
-    agentHome: w.agentHome,
-    checkedDay: w.checkedDay ?? (sameStamp ? existing.checkedDay : null),
-    configMtime: w.configMtime ?? (sameStamp ? existing.configMtime : null),
-    tools,
-    left: w.left,
-    effects: w.effects,
-    // The tools the LAST writing check rewrote, until a surface has said so.
-    refreshed: w.newlyRefreshed ? w.refreshed : sameStamp ? existing.refreshed : [],
-    refreshedSaid: w.newlyRefreshed ? false : sameStamp ? existing.refreshedSaid : false,
-    told: [.../* @__PURE__ */ new Set([...sameStamp ? existing.told : [], ...w.told])],
-    // A fact about the moment of a look: replaced by a write that looked, kept by one that did not.
-    history: w.history ?? (sameMachine ? existing.history : []),
-    pluginIn: w.pluginIn ?? (sameMachine ? existing.pluginIn : []),
-    // The three fields of the tools added with `--other-tool` are written by their own writer
-    // ({@link writeOtherFields}); a write that looked at something else keeps them as they are,
-    // so it can neither drop them nor mark anything as looked at.
-    ...sameMachine ? otherFieldsOf(existing) : {}
-  };
-}
-async function configMtimeNow() {
-  try {
-    return Math.floor((await stat20(configPath())).mtimeMs);
-  } catch {
-    return null;
-  }
-}
-async function writeWhole2(store) {
-  await mkdir27(brandHome(), { recursive: true });
-  await writeThenRename(storePath(), `${JSON.stringify(store, null, 2)}
-`);
-}
-async function writeStore(w, waitMs) {
-  return (await writeStoreDetailed(w, waitMs)).store;
-}
-async function writeStoreDetailed(w, waitMs, held = false) {
-  const merge = async () => {
-    const merged2 = mergeStore(await readStore(), w);
-    if (merged2 === null) return { store: null };
-    await writeWhole2(merged2);
-    return { store: merged2 };
-  };
-  if (held) return { ...await merge(), busy: false };
-  const done = await withStoreLock(merge, waitMs);
-  return done === null ? { store: null, busy: true } : { store: done.store, busy: false };
-}
-async function writeOtherFields(patch, waitMs, held = false) {
-  const apply = async () => {
-    const existing = await readStore();
-    if (existing === null) return false;
-    if (existing.agentHome !== agentHome()) return false;
-    if (existing.computer !== await computerId().catch(() => "")) return false;
-    if (semver6.lt(VERSION, existing.version)) return false;
-    const { others, otherEffects, otherLookDay, ...rest } = existing;
-    const next = {
-      ...rest,
-      ...pick("others", patch.others, others),
-      ...pick("otherEffects", patch.otherEffects, otherEffects),
-      ...pick("otherLookDay", patch.otherLookDay, otherLookDay)
-    };
-    await writeWhole2(next);
-    return true;
-  };
-  try {
-    if (held) return await apply();
-    return await withStoreLock(apply, waitMs) === true;
-  } catch {
-    return false;
-  }
-}
-function pick(key2, patched, kept) {
-  const value = patched === void 0 ? kept : patched === null ? void 0 : patched;
-  return value === void 0 ? {} : { [key2]: value };
-}
-async function markSaid(said2) {
-  try {
-    await withStoreLock(async () => {
-      const existing = await readStore();
-      if (existing === null) return;
-      const next = {
-        ...existing,
-        refreshedSaid: existing.refreshedSaid || said2.refreshed === true,
-        told: [.../* @__PURE__ */ new Set([...existing.told, ...said2.told ?? []])]
-      };
-      await writeWhole2(next);
-    }, 0);
-  } catch {
-  }
-}
-function dayOf(now = /* @__PURE__ */ new Date()) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-async function writeNotNow(version = VERSION) {
-  await mkdir27(brandHome(), { recursive: true });
-  await writeThenRename(
-    join51(brandHome(), NOT_NOW_FILE),
-    `${JSON.stringify({ release: version, at: (/* @__PURE__ */ new Date()).toISOString() }, null, 2)}
-`
-  );
-}
-async function readNotNow() {
-  try {
-    const text = await plainText(join51(brandHome(), NOT_NOW_FILE));
-    if (text === null) return false;
-    const p = JSON.parse(text);
-    return p.release === VERSION;
-  } catch {
-    return false;
-  }
-}
-async function claimGuidanceUpkeepToday(now = /* @__PURE__ */ new Date()) {
-  const marker = join51(brandHome(), DAY_FILE);
-  const today = `${VERSION} ${dayOf(now)}`;
-  const last = (await plainText(marker))?.trim() ?? null;
-  if (last === today) return false;
-  try {
-    await mkdir27(brandHome(), { recursive: true });
-    await writeThenRename(marker, `${today}
-`);
-  } catch {
-  }
-  return true;
-}
-var emptyLeft, STORE_FILE, LOCK_FILE, NOT_NOW_FILE, DAY_FILE, storePath, strings2, validVersion, OTHER_NAME, OTHER_FP, OTHER_CODE, OTHER_WHAT, DAY, OTHER_STATES, stampOf, higher;
-var init_guidance_store = __esm({
-  "src/lib/guidance-store.ts"() {
-    "use strict";
-    init_atomic();
-    init_brand();
-    init_version();
-    init_config();
-    init_path_lock();
-    init_setup_progress2();
-    emptyLeft = () => ({
-      untrusted: false,
-      autoUpdateOff: false,
-      differs: [],
-      markers: [],
-      links: [],
-      unwritable: [],
-      odd: [],
-      hookFiles: [],
-      failed: [],
-      hookQuestion: [],
-      behind: []
-    });
-    STORE_FILE = "guidance-store.json";
-    LOCK_FILE = "guidance-store.lock";
-    NOT_NOW_FILE = "guidance-not-now.json";
-    DAY_FILE = "guidance-upkeep-day";
-    storePath = () => join51(brandHome(), STORE_FILE);
-    strings2 = (v) => Array.isArray(v) ? v.map(String) : [];
-    validVersion = (v) => typeof v === "string" && semver6.valid(v) !== null;
-    OTHER_NAME = /^[a-z][a-z0-9-]{0,31}$/;
-    OTHER_FP = /^[0-9a-f]{16}$/;
-    OTHER_CODE = /^other_tool_[a-z_]{1,48}$/;
-    OTHER_WHAT = /^[a-z][a-z0-9-]{0,63}$/;
-    DAY = /^\d{4}-\d{2}-\d{2}$/;
-    OTHER_STATES = ["current", "behind", "left"];
-    stampOf = (cfg) => cfg.system.guidanceVersion ?? null;
-    higher = (a, b) => semver6.gt(a, b) ? a : b;
-  }
-});
-
-// src/lib/conversation-archive.ts
-import { createHash as createHash17 } from "crypto";
-import { mkdir as mkdir28, readFile as readFile48, readdir as readdir18, rm as rm15, stat as stat21 } from "fs/promises";
-import { join as join52, win32 } from "path";
-import { z as z42 } from "zod";
-async function conversationRetentionDays() {
-  return (await loadConfig()).system.conversationRetentionDays ?? CONVERSATION_RETENTION_DAYS;
-}
-function keptFor(entryBrain, want) {
-  if (want.brain === void 0) return true;
-  if (entryBrain === want.brain) return true;
-  return typeof want.legacyName === "string" && entryBrain === want.legacyName && !isKeyShaped(want.legacyName);
-}
-function conversationArchiveDir() {
-  return join52(brandHome(), "conversations");
-}
-async function archiveConversation(input) {
-  if (typeof input.text !== "string" || input.text.trim() === "") {
-    throw memgError(
-      "invalid_input",
-      "there is no conversation text to keep",
-      "Pass the shortened conversation \u2014 the user messages and the final answers \u2014 as text. An empty one is not stored."
-    );
-  }
-  const id = input.ref === void 0 ? newId() : idFromRef(input.ref);
-  if (input.ref !== void 0) {
-    let kept = null;
-    try {
-      const parsed = EntrySchema2.safeParse(JSON.parse(await readFile48(fileOf(id), "utf8")));
-      kept = parsed.success ? parsed.data : null;
-    } catch {
-      kept = null;
-    }
-    if (kept !== null) {
-      const { text: _kept, ...info2 } = kept;
-      return info2;
-    }
-  }
-  const entry2 = {
-    id,
-    created_at: (input.now ?? /* @__PURE__ */ new Date()).toISOString(),
-    brain: input.brain ?? null,
-    tool: input.tool ?? null,
-    cwd: input.cwd ?? null,
-    text: input.text
-  };
-  await mkdir28(conversationArchiveDir(), { recursive: true, mode: 448 });
-  await writeThenRename(fileOf(entry2.id), `${JSON.stringify(entry2)}
-`);
-  await purgeExpiredConversations({ now: input.now ?? /* @__PURE__ */ new Date() });
-  const { text: _text, ...info } = entry2;
-  return info;
-}
-async function listConversations(opts = {}) {
-  await purgeExpiredConversations(opts);
-  const entries = await readAll();
-  return entries.filter((entry2) => keptFor(entry2.brain, opts)).map(({ text: _text, ...info }) => info);
-}
-async function readConversation(id, opts = {}) {
-  if (!/^[0-9A-Z]+$/.test(id)) return null;
-  await purgeExpiredConversations(opts);
-  try {
-    return EntrySchema2.parse(JSON.parse(await readFile48(fileOf(id), "utf8")));
-  } catch {
-    return null;
-  }
-}
-async function removeConversation(id) {
-  if (!/^[0-9A-Z]+$/.test(id)) return false;
-  try {
-    await rm15(fileOf(id));
-    return true;
-  } catch (err) {
-    if (err.code === "ENOENT") return false;
-    throw err;
-  }
-}
-async function purgeExpiredConversations(opts = {}) {
-  let usable2;
-  let period;
-  const door2 = doorReadOfThisProcess();
-  if (door2 !== null) {
-    usable2 = door2.usable;
-    period = door2.retentionDays;
-  } else {
-    const read = await readConfigFile();
-    usable2 = read.state === "ok" || read.state === "absent";
-    period = read.state === "ok" ? read.parsed.system.conversationRetentionDays : void 0;
-  }
-  if (!usable2) return 0;
-  const days = period ?? CONVERSATION_RETENTION_DAYS;
-  const cutoff = (opts.now ?? /* @__PURE__ */ new Date()).getTime() - days * DAY_MS4;
-  let names;
-  try {
-    names = await readdir18(conversationArchiveDir());
-  } catch {
-    return 0;
-  }
-  let removed = 0;
-  for (const name of names.filter((n) => n.endsWith(".json"))) {
-    const abs = join52(conversationArchiveDir(), name);
-    let created;
-    try {
-      created = Date.parse(EntrySchema2.parse(JSON.parse(await readFile48(abs, "utf8"))).created_at);
-    } catch {
-      created = NaN;
-    }
-    if (!Number.isFinite(created)) {
-      created = (await stat21(abs)).mtimeMs;
-    }
-    if (created <= cutoff) {
-      await rm15(abs, { force: true });
-      removed += 1;
-    }
-  }
-  return removed;
-}
-async function purgeExpiredQuietly(opts = {}) {
-  try {
-    await purgeExpiredConversations(opts);
-  } catch {
-  }
-}
-async function readAll() {
-  let names;
-  try {
-    names = await readdir18(conversationArchiveDir());
-  } catch {
-    return [];
-  }
-  const out = [];
-  for (const name of names.filter((n) => n.endsWith(".json"))) {
-    try {
-      out.push(
-        EntrySchema2.parse(JSON.parse(await readFile48(join52(conversationArchiveDir(), name), "utf8")))
-      );
-    } catch {
-    }
-  }
-  return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
-}
-var CONVERSATION_RETENTION_DAYS, DAY_MS4, EntrySchema2, accountArchiveKey, isKeyShaped, idFromRef, fileOf;
-var init_conversation_archive = __esm({
-  "src/lib/conversation-archive.ts"() {
-    "use strict";
-    init_atomic();
-    init_brand();
-    init_errors();
-    init_config();
-    init_ids();
-    CONVERSATION_RETENTION_DAYS = 30;
-    DAY_MS4 = 864e5;
-    EntrySchema2 = z42.object({
-      id: z42.string().min(1),
-      created_at: z42.string(),
-      /**
-       * Which brain the conversation was for: a folder brain's folder; an account
-       * brain's key ({@link accountArchiveKey}); or, in an entry kept by a version
-       * before that key, an account brain's name. Entries are never rewritten from
-       * one form to another — a name does not say whose brain it was.
-       */
-      brain: z42.string().nullable(),
-      /** The tool the conversation happened in (`claude-code`, `codex`, ...). */
-      tool: z42.string().nullable(),
-      /** The folder the conversation ran in, which a curation pass can use as context. */
-      cwd: z42.string().nullable(),
-      text: z42.string()
-    });
-    accountArchiveKey = (brain) => `account ${brain.apiUrl} ${brain.brainId}`;
-    isKeyShaped = (value) => /^account \S+ \S+$/.test(value) || win32.isAbsolute(value);
-    idFromRef = (ref2) => opaqueIdFrom(createHash17("sha256").update(ref2).digest().subarray(0, 16));
-    fileOf = (id) => join52(conversationArchiveDir(), `${id}.json`);
-  }
-});
-
-// src/lib/guidance-worker-start.ts
-import { spawn as spawn3 } from "child_process";
-function workerSpawn(entry2, start) {
-  return {
-    command: process.execPath,
-    args: [...process.execArgv, entry2, "guidance-worker", ...start.refresh ? ["--refresh"] : []],
-    options: {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-      env: { ...process.env, MEMGINEERING_NO_UPDATE: "1" }
-    }
-  };
-}
-function startGuidanceWorker(start) {
-  try {
-    if (installed !== null) {
-      installed(start);
-      return true;
-    }
-    const entry2 = process.argv[1];
-    if (entry2 === void 0) return false;
-    const how = workerSpawn(entry2, start);
-    const child = spawner(how.command, how.args, how.options);
-    child.on("error", () => {
-    });
-    child.unref();
-    return true;
-  } catch {
-    return false;
-  }
-}
-var installed, spawner;
-var init_guidance_worker_start = __esm({
-  "src/lib/guidance-worker-start.ts"() {
-    "use strict";
-    installed = null;
-    spawner = (command, args, options) => spawn3(command, args, options);
-  }
-});
-
-// src/lib/setup-tool-state.ts
-import { basename as basename10, isAbsolute as isAbsolute8, join as join53 } from "path";
-async function recordedFileLeft(key2) {
-  const path = isAbsolute8(key2) ? key2 : join53(agentHome(), key2);
-  const text = await readPlainText(path);
-  if (text === null) return false;
-  if (basename10(path) === "SKILL.md") return true;
-  return text.includes(BRAND.hubMarkerStart) && text.includes(BRAND.hubMarkerEnd);
-}
-async function partitionTools(tools, cfg) {
-  const out = { holding: [], history: [], withPlugin: [] };
-  for (const tool of tools) {
-    try {
-      const host = pluginHost(tool);
-      const present = host !== null && (await pluginPresence(host)).kind === "ours";
-      const keys = Object.keys(cfg.system.installed).filter(
-        (key2) => key2.startsWith(`${tool.dir}/`)
-      );
-      let left = false;
-      for (const key2 of keys) {
-        if (await recordedFileLeft(key2)) {
-          left = true;
-          break;
-        }
-      }
-      if (!left && present) out.history.push(tool);
-      else {
-        out.holding.push(tool);
-        if (present) out.withPlugin.push(tool);
-      }
-    } catch {
-      out.holding.push(tool);
-    }
-  }
-  return out;
-}
-var pluginHost;
-var init_setup_tool_state = __esm({
-  "src/lib/setup-tool-state.ts"() {
-    "use strict";
-    init_brand();
-    init_plain_file();
-    init_plugin_host();
-    pluginHost = (tool) => tool.id === "claude" || tool.id === "codex" ? tool.id : null;
-  }
-});
-
-// src/commands/guidance-other.ts
-var guidance_other_exports = {};
-__export(guidance_other_exports, {
-  REFRESH_OTHER_COMMAND: () => REFRESH_OTHER_COMMAND,
-  STORED_CODES: () => STORED_CODES,
-  backgroundLook: () => backgroundLook,
-  behindSentence: () => behindSentence,
-  classifyOtherTools: () => classifyOtherTools,
-  forgetCommand: () => forgetCommand,
-  leftSentence: () => leftSentence,
-  lookAtOtherTools: () => lookAtOtherTools,
-  noOtherNamed: () => noOtherNamed,
-  notLookedSentence: () => notLookedSentence,
-  otherEffectLines: () => otherEffectLines,
-  otherFingerprint: () => otherFingerprint,
-  otherKinds: () => otherKinds,
-  otherNamedFrom: () => otherNamedFrom,
-  otherNotLooked: () => otherNotLooked,
-  otherSentences: () => otherSentences,
-  otherToolsRecorded: () => otherToolsRecorded,
-  otherWaitingEntries: () => otherWaitingEntries,
-  printable: () => printable,
-  recordOtherRun: () => recordOtherRun
-});
-import semver7 from "semver";
-function otherNotLooked(recorded, store) {
-  return recorded.filter((t) => matching(store?.others, t) === void 0);
-}
-function otherNamedFrom(recorded, store) {
-  const out = noOtherNamed();
-  for (const tool of recorded) {
-    const entry2 = matching(store?.others, tool);
-    if (entry2 === void 0) out.notLooked.push(ref(tool));
-    else if (entry2.state === "behind") out.behind.push(ref(tool));
-    else if (entry2.state === "left") out.left.push({ ...ref(tool), code: entry2.code ?? "" });
-    const fx = store?.otherEffects?.find(
-      (e) => e.name === tool.name && e.fp === otherFingerprint(tool) && e.release === VERSION
-    );
-    if (fx !== void 0 && (entry2?.state === "behind" || entry2?.state === "left") && fx.files.length > 0) {
-      out.effects.push({ name: tool.name, state: entry2.state, files: fx.files, edited: fx.edited });
-    }
-  }
-  out.named = out.behind.length + out.left.length + out.notLooked.length > 0;
-  return out;
-}
-function classifyOtherTools(results, tools, mode) {
-  const entries = [];
-  const effects = [];
-  for (const tool of tools) {
-    const mine = results.filter((r) => r.other_tool === true && r.tool === tool.name);
-    if (mine.length === 0) continue;
-    let code;
-    let unrecordable = false;
-    for (const r of mine) {
-      if (r.problem !== void 0) {
-        const c2 = r.problem.code === "other_tool_markers_present" ? "other_tool_block_not_found" : r.problem.code;
-        if (isStoredCode(c2)) code ??= c2;
-        else unrecordable = true;
-      } else if (r.result === "refused" || r.notPlain === true) {
-        unrecordable = true;
-      }
-    }
-    const written = mine.filter((r) => r.result === "injected" || r.result === "updated");
-    const base2 = { name: tool.name, fp: otherFingerprint(tool), release: VERSION };
-    if (code !== void 0) entries.push({ ...base2, state: "left", code });
-    else if (unrecordable) continue;
-    else
-      entries.push({
-        ...base2,
-        state: mode === "look" && written.length > 0 ? "behind" : "current"
-      });
-    effects.push({
-      ...base2,
-      files: mode === "look" ? written.map((r) => r.what) : [],
-      edited: mode === "look" ? written.filter((r) => r.edited === true).map((r) => r.what) : []
-    });
-  }
-  return { entries, effects };
-}
-async function lookAtOtherTools() {
-  const cfg = await loadConfig();
-  const tools = toolsOf(await readOtherTools()) ?? [];
-  if (tools.length === 0) return null;
-  const choice = {
-    tools: [],
-    autoUpdate: cfg.system.autoUpdate ?? "on",
-    errorTelemetry: "undecided",
-    hook: false
-  };
-  return classifyOtherTools(await applySetup(choice, true, "look"), tools, "look");
-}
-async function otherToolsRecorded() {
-  return (toolsOf(await readOtherTools()) ?? []).length > 0;
-}
-async function backgroundLook(opts = {}) {
-  const cfg = await loadConfig();
-  const record = await readOtherTools();
-  if (record.state === "unusable") return "record-unusable";
-  if (record.tools.length === 0) return "skipped";
-  const stamp = cfg.system.guidanceVersion;
-  if (stamp !== void 0 && semver7.valid(stamp) !== null && semver7.lt(VERSION, stamp)) {
-    return "skipped";
-  }
-  const done = await withToolFilesLock(async (held) => {
-    if (!await writeOtherFields({ otherLookDay: dayOf() }, 1e3)) return "not-started";
-    await opts.afterStarted?.();
-    const look = await lookAtOtherTools();
-    if (look === null) return "skipped";
-    await opts.afterLook?.();
-    if (!await held.stillMine()) return "lock-lost";
-    const ok = await writeOtherFields({ others: look.entries, otherEffects: look.effects }, 3e3);
-    return ok ? "looked" : "not-recorded";
-  }, 0);
-  return done ?? "busy";
-}
-async function recordOtherRun(results, held) {
-  const record = await readOtherTools();
-  if (record.state === "unusable") return true;
-  const tools = record.tools;
-  if (tools.length === 0) {
-    const was = await readStore();
-    if (was?.others === void 0 && was?.otherEffects === void 0 && was?.otherLookDay === void 0) {
-      return true;
-    }
-    return writeOtherFields({ others: null, otherEffects: null, otherLookDay: null }, 3e3, held);
-  }
-  const run4 = classifyOtherTools(results, tools, "write");
-  return writeOtherFields({ others: run4.entries, otherEffects: run4.effects }, 3e3, held);
-}
-function printable(text, max = 64) {
-  const flat2 = text.replace(NOT_ON_ONE_LINE2, " ").replace(/`/g, "'").replace(/\s+/g, " ").trim();
-  const chars = [...flat2];
-  if (chars.length <= max) return flat2;
-  const budget = Math.max(2, max - 1);
-  const head = Math.max(1, Math.floor(budget * 0.4));
-  return `${chars.slice(0, head).join("")}\u2026${chars.slice(chars.length - (budget - head)).join("")}`;
-}
-function namesOf(refs, cap) {
-  const shown = refs.slice(0, cap).map(nameOf2);
-  const more = refs.length - shown.length;
-  if (more > 0) return `${shown.join(", ")} and ${more} more`;
-  return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1] ?? ""}` : shown[0] ?? "";
-}
-function behindSentence(refs, cap = 20) {
-  const many = refs.length > 1;
-  return `${namesOf(refs, cap)} (not on setup's list) ${many ? "are" : "is"} from an older release: a session start never updates ${many ? "them" : "it"}, \`${REFRESH_OTHER_COMMAND}\` does and touches nothing on setup's list.`;
-}
-function notLookedSentence(refs, cap = 20, withPaths = false) {
-  const where = withPaths ? ` (${refs.slice(0, cap).map((r) => `${nameOf2(r)}: ${printable(r.file, 80)}`).join("; ")})` : "";
-  return `No look at this release is recorded for ${namesOf(refs, cap)} (not on setup's list)${where}: \`${REFRESH_OTHER_COMMAND}\` looks, and brings ${refs.length === 1 ? "it" : "them"} up to date or says why it cannot. If that command does not come back, a file it reads cannot be read: make it a plain readable file again, or stop managing the tool with ${forgetPhrase(refs)} as the last step.`;
-}
-function leftSentence(r) {
-  const name = nameOf2(r);
-  const forget = forgetOf(r.name);
-  if (!isStoredCode(r.code)) {
-    return `${name} (not on setup's list) is left as it is: a newer memgineering recorded something about it that this one cannot name. \`${REFRESH_OTHER_COMMAND}\` looks again and says what it finds; ${forget} stops managing it as the last step.`;
-  }
-  return `${name} (not on setup's list): ${REASON[r.code](r)} Setup leaves it as it is. ${FIX[r.code]}, then run \`${REFRESH_OTHER_COMMAND}\` to look again; ${forget} stops managing it as the last step.`;
-}
-function otherSentences(named2, cap) {
-  const out = [];
-  const names = cap ?? 20;
-  if (named2.behind.length > 0) out.push(behindSentence(named2.behind, names));
-  if (named2.notLooked.length > 0) out.push(notLookedSentence(named2.notLooked, names, cap === null));
-  const leftShown = cap === null ? named2.left : named2.left.slice(0, 1);
-  for (const l of leftShown) out.push(leftSentence(l));
-  if (cap !== null && named2.left.length > leftShown.length) {
-    out.push(
-      `${named2.left.length - leftShown.length} more tool(s) not on setup's list are left as they are: \`memgineering setup-state\` lists them.`
-    );
-  }
-  return out;
-}
-function otherKinds(named2) {
-  const kinds = [];
-  if (named2.behind.length > 0) {
-    kinds.push(`a tool not on setup's list (${namesOf(named2.behind, 3)}) from an older release`);
-  }
-  if (named2.left.length > 0) {
-    kinds.push(`a tool not on setup's list (${namesOf(named2.left, 3)}) that setup leaves as it is`);
-  }
-  if (named2.notLooked.length > 0) {
-    kinds.push(
-      `a tool not on setup's list (${namesOf(named2.notLooked, 3)}) that has not been looked at`
-    );
-  }
-  return kinds;
-}
-function otherWaitingEntries(named2) {
-  return [
-    ...named2.behind.map((r) => `guide and sub-skill text from an older release (${nameOf2(r)})`),
-    ...named2.left.map(
-      (r) => `a tool not on setup's list that setup leaves as it is (${nameOf2(r)}: ${r.code})`
-    ),
-    ...named2.notLooked.map(
-      (r) => `a tool not on setup's list that has not been looked at (${nameOf2(r)})`
-    )
-  ];
-}
-function leftReason(r) {
-  return isStoredCode(r.code) ? REASON[r.code](r) : "a newer memgineering recorded something about it that this one cannot name.";
-}
-function lostClause(edited) {
-  return edited.length > 0 ? `, replacing ${edited.length} file(s) that differ from what setup last wrote: ${edited.join(", ")} \u2014 what the person typed in them is lost` : "";
-}
-function otherEffectLines(named2, only, dryRun) {
-  const lines2 = [];
-  const lead = only ? "It" : "It also";
-  const live = ` \`${dryRun}\` shows what it would change as it is now.`;
-  if (named2.notLooked.length > 0) {
-    lines2.push(
-      `${lead} refreshes ${namesOf(named2.notLooked, 20)}, which ${named2.notLooked.length === 1 ? "has" : "have"} not been looked at, so what it changes there is not known yet.`
-    );
-  }
-  for (const l of named2.left) {
-    const fx = named2.effects.find((e) => e.name === l.name && e.state === "left");
-    const reason2 = leftReason(l).replace(/\.$/, "");
-    lines2.push(
-      `${lead} leaves ${nameOf2(l)} as it is where it cannot rewrite it: ${reason2}` + (fx === void 0 ? "." : `; it rewrites the other ${fx.files.length} file(s) of it, as last looked at${lostClause(editedOf(fx))}.${live}`)
-    );
-  }
-  const behind = named2.effects.filter((e) => e.state === "behind");
-  if (behind.length > 0) {
-    const files2 = behind.reduce((n, e) => n + e.files.length, 0);
-    lines2.push(
-      `${lead} brings ${namesOf(
-        behind.map((e) => ({ name: e.name, file: "", skillsDir: "" })),
-        20
-      )} up to date, as last looked at (${files2} file(s))${lostClause(behind.flatMap(editedOf))}.${live}`
-    );
-  }
-  if (only) {
-    lines2.push(
-      "It touches no tool on setup's list and no hook, starts no sign-in, and keeps every answer recorded here."
-    );
-  }
-  return lines2;
-}
-var REFRESH_OTHER_COMMAND, forgetCommand, GENERIC_FORGET, otherFingerprint, STORED_CODES, isStoredCode, noOtherNamed, ref, matching, NOT_ON_ONE_LINE2, nameOf2, forgetOf, forgetPhrase, REASON, FIX, editedOf;
-var init_guidance_other = __esm({
-  "src/commands/guidance-other.ts"() {
-    "use strict";
-    init_config();
-    init_other_tools_record();
-    init_guidance_store();
-    init_hook_refresh();
-    init_shell_quote();
-    init_version();
-    init_setup();
-    REFRESH_OTHER_COMMAND = "memgineering setup --agent --no-login --refresh-other-tools";
-    forgetCommand = (name) => printedCommand(["memgineering", "setup", "--agent", "--no-login", "--forget-other-tool", name]);
-    GENERIC_FORGET = "`memgineering setup --agent --no-login --forget-other-tool <name>` with the name of the tool";
-    otherFingerprint = (tool) => fingerprint(`${tool.name}
-${tool.file}
-${tool.skillsDir}`);
-    STORED_CODES = [
-      "other_tool_file_missing",
-      "other_tool_file_not_regular",
-      "other_tool_file_hard_linked",
-      "other_tool_file_link",
-      "other_tool_file_not_text",
-      "other_tool_file_not_instruction_name",
-      "other_tool_file_not_instruction_text",
-      "other_tool_file_not_writable",
-      "other_tool_file_foreign_owner",
-      "other_tool_file_unreadable",
-      "other_tool_skill_not_regular",
-      "other_tool_place_changed",
-      "other_tool_block_not_found",
-      "other_tool_skill_not_ours"
-    ];
-    isStoredCode = (code) => STORED_CODES.includes(code);
-    noOtherNamed = () => ({
-      behind: [],
-      left: [],
-      notLooked: [],
-      effects: [],
-      named: false
-    });
-    ref = (t) => ({ name: t.name, file: t.file, skillsDir: t.skillsDir });
-    matching = (entries, tool) => {
-      const fp = otherFingerprint(tool);
-      return entries?.find((e) => e.name === tool.name && e.fp === fp && e.release === VERSION);
-    };
-    NOT_ON_ONE_LINE2 = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu;
-    nameOf2 = (r) => printable(r.name, 32);
-    forgetOf = (name) => {
-      const cmd = forgetCommand(name);
-      return cmd === null ? GENERIC_FORGET : codeSpan(cmd);
-    };
-    forgetPhrase = (refs) => refs.length === 1 && refs[0] !== void 0 ? forgetOf(refs[0].name) : GENERIC_FORGET;
-    REASON = {
-      other_tool_file_missing: (r) => `its guide file ${printable(r.file, 80)} is gone.`,
-      other_tool_file_not_regular: (r) => `${printable(r.file, 80)} is not a regular file any more.`,
-      other_tool_file_hard_linked: (r) => `${printable(r.file, 80)} now has more than one name on disk.`,
-      other_tool_file_link: (r) => `${printable(r.file, 80)} is a link now, and setup does not rewrite through a link.`,
-      other_tool_file_not_text: (r) => `${printable(r.file, 80)} is no longer text that can be rewritten safely.`,
-      other_tool_file_not_instruction_name: (r) => `${printable(r.file, 80)} is not named like an instruction file (Markdown or plain text), and the guide would break a shell start-up or configuration file.`,
-      other_tool_file_not_instruction_text: (r) => `${printable(r.file, 80)} holds a program or data (a script, JSON or XML), not instruction text, and the guide would break it.`,
-      other_tool_file_not_writable: (r) => `${printable(r.file, 80)} can no longer be written by this user.`,
-      other_tool_file_foreign_owner: (r) => `${printable(r.file, 80)} now belongs to another user.`,
-      other_tool_file_unreadable: (r) => `${printable(r.file, 80)} cannot be read.`,
-      other_tool_skill_not_regular: (r) => `a sub-skill file in ${printable(r.skillsDir, 80)} is not a regular file.`,
-      other_tool_place_changed: (r) => `its folders (${printable(r.file, 60)}, ${printable(r.skillsDir, 60)}) lead somewhere else than when it was added.`,
-      other_tool_block_not_found: (r) => `${printable(r.file, 80)} has guide start or end lines, but the block setup wrote is not among them as it wrote it (it was edited, or taken out).`,
-      other_tool_skill_not_ours: (r) => `a sub-skill file in ${printable(r.skillsDir, 80)} was there before setup and setup has no record of writing it.`
-    };
-    FIX = {
-      other_tool_file_missing: "Put the file back as it was",
-      other_tool_file_not_regular: "Put a regular file back as it was",
-      other_tool_file_hard_linked: "Make it a single file again",
-      other_tool_file_link: "Put the file itself back",
-      other_tool_file_not_text: "Put the text file back as it was",
-      other_tool_file_not_instruction_name: "Name the tool's own instruction file instead (the text it reads at the start of a session, usually Markdown) by adding the tool again, or leave it as it is",
-      other_tool_file_not_instruction_text: "Name the tool's own instruction file instead (the text it reads at the start of a session, usually Markdown) by adding the tool again, or leave it as it is",
-      other_tool_file_not_writable: "Make it writable for this user",
-      other_tool_file_foreign_owner: "Make it this user\u2019s again",
-      other_tool_file_unreadable: "Make it readable for this user",
-      other_tool_skill_not_regular: "Move the entry away",
-      other_tool_place_changed: "Put the folders back where they were",
-      other_tool_block_not_found: "Put the block back as it was, or take the guide lines out of the file",
-      other_tool_skill_not_ours: "Move that file away"
-    };
-    editedOf = (e) => e.edited.map((what) => `${what} (${printable(e.name, 32)})`);
-  }
-});
-
-// src/commands/guidance-upkeep.ts
-var guidance_upkeep_exports = {};
-__export(guidance_upkeep_exports, {
-  WORKER_LIMIT_MS: () => WORKER_LIMIT_MS,
-  checkGuidance: () => checkGuidance,
-  guidanceFromStore: () => guidanceFromStore,
-  guidanceMayBeStale: () => guidanceMayBeStale,
-  holdingAndFound: () => holdingAndFound,
-  liveGuidance: () => liveGuidance,
-  markSaid: () => markSaid,
-  needsWorker: () => needsWorker,
-  planGuidance: () => planGuidance,
-  readStore: () => readStore,
-  replaceKeepingMode: () => replaceKeepingMode,
-  stampOnlyLine: () => stampOnlyLine,
-  stampStaysForOtherTools: () => stampStaysForOtherTools,
-  startMayRefresh: () => startMayRefresh,
-  startWorkerFromHook: () => startWorkerFromHook
-});
-import { chmod as chmod3, lstat as lstat13, mkdir as mkdir29, readFile as readFile49, rename as rename7, rm as rm16, writeFile as writeFile22 } from "fs/promises";
-import { dirname as dirname21, join as join54, relative as relative4, sep as sep8 } from "path";
-import semver8 from "semver";
-async function inspect(path) {
-  const home = agentHome();
-  const parts2 = relative4(home, path).split(sep8);
-  let at2 = home;
-  for (let i = 0; i < parts2.length; i += 1) {
-    at2 = join54(at2, parts2[i] ?? "");
-    const info = await lstat13(at2).catch(() => null);
-    if (info === null) return "gone";
-    if (info.isSymbolicLink()) return "link";
-    if (i < parts2.length - 1) {
-      if (!info.isDirectory()) return "odd";
-      continue;
-    }
-    if (!info.isFile()) return "odd";
-    if (info.nlink > 1 || (info.mode & 128) === 0) return "locked";
-  }
-  return "ok";
-}
-async function judge(item) {
-  const standing = await inspect(item.path);
-  if (standing === "link") return "link";
-  if (standing === "odd") return "odd";
-  if (standing === "gone") {
-    if (item.kind !== "new-skill") return "gone";
-    const folder = await inspect(dirname21(dirname21(item.path)));
-    return folder === "link" ? "link" : folder === "gone" ? "gone" : "write";
-  }
-  const text = await readFile49(item.path, "utf8").catch(() => null);
-  if (text === null) return "odd";
-  let ours;
-  if (item.kind === "guide") {
-    if (markerFindings(text).shape !== "ok") return "markers";
-    const start = text.indexOf(BRAND.hubMarkerStart);
-    const was = text.slice(start, text.indexOf(BRAND.hubMarkerEnd) + BRAND.hubMarkerEnd.length);
-    if (was === item.desired) return "current";
-    const fp = fingerprint(was);
-    ours = bearsOurText(fp, item.recorded, item.worker);
-    item.bears = fp === item.worker ? "worker" : "recorded";
-  } else {
-    if (text === item.desired) return "current";
-    const fp = fingerprint(text);
-    ours = bearsOurText(fp, item.recorded, item.worker);
-    item.bears = fp === item.worker ? "worker" : "recorded";
-  }
-  if (!ours) return "differs";
-  return standing === "locked" ? "unwritable" : "write";
-}
-async function planGuidance(cfg, store, settledFallback) {
-  const installed2 = cfg.system.installed;
-  const {
-    holding: tools,
-    history,
-    withPlugin
-  } = await partitionTools(toolsInRecord(installed2), cfg);
-  const hookAnswer = cfg.system.hook ?? await hooksArmedSafely(tools);
-  const hub = await loadAsset(BRAND.hubFileName);
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  const left = emptyLeft();
-  const plan = {
-    tools,
-    history,
-    withPlugin,
-    hookAnswer,
-    write: [],
-    left,
-    covered: [],
-    current: 0
-  };
-  left.untrusted = stamp === null;
-  left.autoUpdateOff = cfg.system.autoUpdate === "off";
-  const note2 = (item, verdict) => {
-    plan.covered.push(item.path);
-    if (verdict === "write") plan.write.push(item);
-    else if (verdict === "differs") left.differs.push(item.key);
-    else if (verdict === "markers") left.markers.push(item.key);
-    else if (verdict === "link") left.links.push(item.key);
-    else if (verdict === "odd") left.odd.push(item.key);
-    else if (verdict === "unwritable") left.unwritable.push(item.key);
-    else if (verdict === "current") plan.current += 1;
-  };
-  const declined = await readNotNow();
-  for (const tool of tools) {
-    const home = agentHome();
-    const worker = store?.tools[tool.id]?.written ?? {};
-    const guideRecorded = installed2[tool.hubFile];
-    if (guideRecorded !== void 0) {
-      const body = `${hub}${tailFor(tool, hookAnswer === "on")}`.trimEnd();
-      const item = {
-        key: tool.hubFile,
-        path: join54(home, ...tool.hubFile.split("/")),
-        tool,
-        kind: "guide",
-        desired: `${BRAND.hubMarkerStart}
-${body}
-${BRAND.hubMarkerEnd}`,
-        recorded: guideRecorded,
-        ...worker[tool.hubFile] === void 0 ? {} : { worker: worker[tool.hubFile] }
-      };
-      note2(item, await judge(item));
-    }
-    let holdsOurs = false;
-    const unrecorded = [];
-    for (const skill of BRAND.subSkills) {
-      const key2 = [tool.skillsDir, skill, "SKILL.md"].join("/");
-      const recorded = installed2[key2];
-      if (recorded === void 0) {
-        unrecorded.push(skill);
-        continue;
-      }
-      const item = {
-        key: key2,
-        path: join54(home, ...key2.split("/")),
-        tool,
-        kind: "skill",
-        desired: await loadAsset(join54(skill, "SKILL.md")),
-        recorded,
-        ...worker[key2] === void 0 ? {} : { worker: worker[key2] }
-      };
-      const verdict = await judge(item);
-      if (verdict === "write" || verdict === "current" || verdict === "unwritable") {
-        holdsOurs = true;
-      }
-      note2(item, verdict);
-    }
-    if (holdsOurs) {
-      for (const skill of unrecorded) {
-        const key2 = [tool.skillsDir, skill, "SKILL.md"].join("/");
-        const item = {
-          key: key2,
-          path: join54(home, ...key2.split("/")),
-          tool,
-          kind: "new-skill",
-          desired: await loadAsset(join54(skill, "SKILL.md")),
-          ...worker[key2] === void 0 ? {} : { worker: worker[key2] }
-        };
-        note2(item, await judge(item));
-      }
-    }
-    if (hookAnswer === "on" && tool.hooks && tool.hooksFile !== void 0 && !declined) {
-      const settled = asRelease(store?.tools[tool.id]?.hooks) ?? asRelease(settledFallback) ?? stamp;
-      const specs = settled === null ? [] : hookSpecsFor(tool).filter((s) => semver8.gt(s.since, settled));
-      if (specs.length > 0 && await inspect(join54(home, tool.dir)) !== "link") {
-        const hooksPath = join54(home, ...tool.hooksFile.split("/"));
-        const standing = await inspect(hooksPath);
-        if (standing === "link" || standing === "odd") {
-          left.hookFiles.push(tool.hooksFile);
-        } else if (standing === "gone") {
-          for (const s of specs) left.hookQuestion.push(`${s.what} (${tool.label})`);
-        } else {
-          const raw = await readFile49(hooksPath, "utf8").catch(() => null);
-          let readable = false;
-          try {
-            const parsed = raw === null ? null : JSON.parse(raw);
-            readable = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
-          } catch {
-            readable = false;
-          }
-          if (!readable) left.hookFiles.push(tool.hooksFile);
-          else {
-            const missing = await hooksNotInstalled([tool]);
-            for (const s of specs) {
-              if (missing.has(`${s.what} (${tool.label})`)) {
-                left.hookQuestion.push(`${s.what} (${tool.label})`);
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-  left.autoUpdateOff = left.autoUpdateOff && plan.write.length > 0;
-  return plan;
-}
-async function hooksArmedSafely(tools) {
-  const plain2 = [];
-  for (const tool of tools) {
-    if (tool.hooksFile === void 0) continue;
-    const s = await inspect(join54(agentHome(), ...tool.hooksFile.split("/")));
-    if (s === "ok" || s === "locked" || s === "gone") plain2.push(tool);
-  }
-  return hooksArmed(plain2);
-}
-async function replaceKeepingMode(path, text, mode, beforeRename) {
-  await clearStaleTemps(path);
-  const tmp = `${path}.${process.pid}.tmp`;
-  try {
-    await writeFile22(tmp, text, { encoding: "utf8", mode });
-    await chmod3(tmp, mode);
-    await beforeRename?.(tmp);
-    await rename7(tmp, path);
-  } catch (err) {
-    await rm16(tmp, { force: true });
-    throw err;
-  }
-}
-async function writeOne(item) {
-  if (await judge(item) !== "write") return false;
-  const info = await lstat13(item.path).catch(() => null);
-  if (info === null) {
-    await mkdir29(dirname21(item.path), { recursive: true });
-    await clearStaleTemps(item.path);
-    await writeThenRename(item.path, item.desired);
-    return true;
-  }
-  const mode = info.mode & 4095;
-  if (item.kind === "guide") {
-    const text = await readFile49(item.path, "utf8");
-    const start = text.indexOf(BRAND.hubMarkerStart);
-    const end = text.indexOf(BRAND.hubMarkerEnd) + BRAND.hubMarkerEnd.length;
-    await replaceKeepingMode(
-      item.path,
-      text.slice(0, start) + item.desired + text.slice(end),
-      mode
-    );
-  } else {
-    await replaceKeepingMode(item.path, item.desired, mode);
-  }
-  return true;
-}
-function guidanceMayBeStale(cfg) {
-  if (!isSetUp(cfg)) return false;
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  if (stamp === null) return true;
-  return semver8.gt(VERSION, stamp);
-}
-async function checkGuidance(opts) {
-  if (isCarriedCopy()) return null;
-  const cfg = await loadConfig();
-  if (!isSetUp(cfg)) return null;
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  if (stamp !== null && semver8.lt(VERSION, stamp)) return null;
-  const run4 = async () => {
-    const configMtime = await configMtimeNow();
-    const computer = await computerId();
-    const before = await storeOfThisMachine();
-    const plan = await planGuidance(
-      cfg,
-      before,
-      opts.setupRun === void 0 ? void 0 : opts.setupRun.stampBefore ?? null
-    );
-    if (plan.tools.length === 0 && plan.history.length === 0 && (toolsOf(await readOtherTools()) ?? []).length === 0) {
-      return null;
-    }
-    const fallback = opts.setupRun === void 0 ? stamp ?? "0.0.0" : opts.setupRun.stampBefore ?? "0.0.0";
-    const release = (id) => asRelease(before?.tools[id]?.text) ?? asRelease(fallback) ?? "0.0.0";
-    const gateOk = (item) => semver8.gt(VERSION, release(item.tool.id)) || item.bears === "recorded" && Object.keys(before?.tools[item.tool.id]?.written ?? {}).length > 0;
-    const mayWrite = opts.refresh && startMayRefresh(cfg);
-    let wrote = 0;
-    const failed2 = [];
-    const wroteTools = /* @__PURE__ */ new Set();
-    const written = {};
-    if (mayWrite) {
-      for (const path of plan.covered) await clearStaleTemps(path);
-      for (const item of plan.write) {
-        if (!gateOk(item)) continue;
-        let did = false;
-        try {
-          did = await writeOne(item);
-        } catch {
-          failed2.push(item.key);
-          continue;
-        }
-        if (!did) continue;
-        wrote += 1;
-        wroteTools.add(item.tool.id);
-        (written[item.tool.id] ??= {})[item.key] = fingerprint(item.desired);
-        await opts.afterFile?.(wrote);
-      }
-    }
-    const after = wrote > 0 ? await planGuidance(
-      cfg,
-      before,
-      opts.setupRun === void 0 ? void 0 : opts.setupRun.stampBefore ?? null
-    ) : plan;
-    const left = after.left;
-    const carried = (before?.left.failed ?? []).filter((key2) => {
-      const stillWaits = after.write.some((item) => item.key === key2);
-      if (opts.setupRun === void 0) return stillWaits;
-      const covered2 = opts.setupRun.toolIds.some((id) => {
-        const tool = TOOLS.find((t) => t.id === id);
-        return tool !== void 0 && key2.startsWith(`${tool.dir}/`);
-      });
-      return covered2 ? stillWaits : true;
-    });
-    left.failed = mayWrite ? failed2 : carried;
-    if (!left.untrusted) {
-      const behindIds = [...new Set(after.write.map((item) => item.tool.id))];
-      left.behind = behindIds;
-    }
-    if (opts.setupRun !== void 0) {
-      const settledTools = opts.setupRun.toolIds.map((id) => TOOLS.find((t) => t.id === id)?.label);
-      left.hookQuestion = left.hookQuestion.filter(
-        (entry2) => !settledTools.some((label) => label !== void 0 && entry2.endsWith(`(${label})`))
-      );
-    }
-    const toolStates = {};
-    for (const tool of plan.tools) {
-      const base2 = before?.tools[tool.id];
-      const prevText = asRelease(base2?.text) ?? asRelease(fallback) ?? "0.0.0";
-      const prevHooks = asRelease(base2?.hooks) ?? asRelease(fallback) ?? "0.0.0";
-      const inSetup = opts.setupRun?.toolIds.includes(tool.id) === true;
-      toolStates[tool.id] = {
-        text: inSetup || wroteTools.has(tool.id) && !failed2.some((k) => k.startsWith(`${tool.dir}/`)) ? VERSION : prevText,
-        hooks: inSetup ? VERSION : prevHooks,
-        written: inSetup ? {} : written[tool.id] ?? {},
-        ...inSetup ? { replaceWritten: true } : {}
-      };
-    }
-    let effects = null;
-    const fixable = hasLeft(left);
-    let hooksFilesPlain = true;
-    for (const tool of plan.tools) {
-      if (tool.hooksFile === void 0) continue;
-      const at2 = await inspect(join54(agentHome(), ...tool.hooksFile.split("/")));
-      if (at2 === "link" || at2 === "odd") hooksFilesPlain = false;
-    }
-    if (fixable && hooksFilesPlain && left.odd.length === 0 && left.links.length === 0) {
-      const found = [];
-      for (const tool of plan.tools) {
-        if (await lstat13(join54(agentHome(), tool.dir)).catch(() => null) !== null)
-          found.push(tool.id);
-      }
-      if (found.length > 0) {
-        try {
-          effects = {
-            toolIds: found,
-            // In process: the tools added with `--other-tool` are never opened here, their part of the
-            // effects is what the record last held.
-            yes: await previewSetupEffects(found, void 0, "record"),
-            noHooks: await previewSetupEffects(found, "off", "record")
-          };
-        } catch {
-          effects = null;
-        }
-      }
-    }
-    await opts.assertHeld?.();
-    const stored = await writeStoreDetailed(
-      {
-        version: VERSION,
-        stamp: cfg.system.guidanceVersion ?? null,
-        computer,
-        agentHome: agentHome(),
-        ...opts.setupRun === void 0 ? { checkedDay: dayOf() } : {},
-        configMtime,
-        tools: toolStates,
-        left,
-        effects,
-        refreshed: [...wroteTools],
-        newlyRefreshed: wrote > 0,
-        told: [],
-        history: plan.history.map((t) => t.id),
-        pluginIn: plan.withPlugin.map((t) => t.id)
-      },
-      // A worker that wrote files must record their hashes: the store's lock is held only
-      // for a merge, so a short wait is cheap.
-      opts.waitMs ?? (opts.refresh ? 3e3 : 0),
-      opts.storeLockHeld === true
-    );
-    return { store: stored.store, wrote, failed: failed2, storeBusy: stored.busy };
-  };
-  if (opts.refresh && startMayRefresh(cfg)) {
-    return withToolFilesLock(run4, 0);
-  }
-  return run4();
-}
-async function needsWorker(cfg, today = dayOf()) {
-  if (isCarriedCopy()) return false;
-  if (!isSetUp(cfg)) return false;
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  if (stamp !== null && semver8.lt(VERSION, stamp)) return false;
-  const store = await trustedStore(cfg);
-  if (store?.otherLookDay !== today && otherNotLooked(toolsOf(await readOtherTools()) ?? [], store).length > 0)
-    return true;
-  const stampLower = stamp === null || semver8.gt(VERSION, stamp);
-  if (stampLower) {
-    if (store === null) return true;
-    return workerCouldChange(store, cfg) || store.checkedDay !== today || store.configMtime !== await configMtimeNow();
-  }
-  if (store === null) return false;
-  const behind = Object.values(store.tools).some((t) => semver8.lt(t.text, VERSION));
-  return workerCouldChange(store, cfg) || behind && store.checkedDay !== today;
-}
-async function holdingAndFound(cfg) {
-  return foundTools((await partitionTools(toolsInRecord(cfg.system.installed), cfg)).holding);
-}
-function recordNames(tool, store) {
-  const left = store.left;
-  const inTool = (key2) => key2.startsWith(`${tool.dir}/`);
-  return left.behind.includes(tool.id) || [
-    ...left.differs,
-    ...left.markers,
-    ...left.links,
-    ...left.unwritable,
-    ...left.odd,
-    ...left.failed
-  ].some(inTool) || tool.hooksFile !== void 0 && left.hookFiles.includes(tool.hooksFile) || left.hookQuestion.some((q2) => q2.endsWith(`(${tool.label})`));
-}
-async function stampStaysForOtherTools(cfg) {
-  const tools = await holdingAndFound(cfg);
-  if (tools.length === 0) return false;
-  const store = await storeOfThisMachine();
-  if (store === null) return true;
-  return tools.some((tool) => recordNames(tool, store));
-}
-function emptyStoreFor(cfg) {
-  return {
-    version: VERSION,
-    stamp: cfg.system.guidanceVersion ?? null,
-    computer: "",
-    agentHome: "",
-    checkedDay: null,
-    configMtime: null,
-    tools: {},
-    left: emptyLeft(),
-    effects: null,
-    refreshed: [],
-    refreshedSaid: true,
-    told: [],
-    history: [],
-    pluginIn: []
-  };
-}
-function noRefreshByItself(o) {
-  const why2 = o.untrusted ? "this computer's record of which release wrote the guidance cannot be read" : "auto-update is off";
-  return `nothing is brought up to date by itself on this computer (${why2})`;
-}
-function waitingLine(o) {
-  const done = o.refreshed.length > 0 ? ` The last check found ${o.refreshed.join(", ")} brought up to date by memgineering.` : "";
-  const only = o.other.named ? ", for the tools on setup's list only" : "";
-  const chain = !o.builtInWaits ? "; " : o.behind.length > 0 && o.yes !== null ? o.startMayRefresh ? `; the command that brings the text up to date is \`${o.yes}\` (a session start where the hook runs does it too${only}); ` : `; ${noRefreshByItself(o)}, and the command that brings the text up to date is \`${o.yes}\`; ` : o.startMayRefresh ? "; " : `; ${noRefreshByItself(o)}; `;
-  return (o.recorded === o.running ? `Agent guidance on this computer was written by ${o.running}, but some of it is still waiting.${done} ` : `Agent guidance on this computer is from ${releaseWords(o.recorded)}; this is ${o.running}.${done} `) + `Waiting for the person: ${kindsOf(o)}. \`memgineering setup-state\` says what waits and what to do` + chain + "until it is dealt with, do not call setup finished on this computer." + (o.other.named ? ` ${otherSentences(o.other, PAGE_OTHER_TOOLS).join(" ")}` : "");
-}
-function refreshedLine(o) {
-  return `The last check found the guide and sub-skills memgineering wrote in ${o.refreshed.join(", ")} brought up to date with this version (${o.running}) by memgineering itself. Text of the person's own and any file that differs from what setup wrote were left as they are. The new text applies from the next conversation.`;
-}
-function stampOnlyLine(stamp, others = []) {
-  const shown = others.slice(0, 3).map((n) => printable(n, 32));
-  const more = others.length - shown.length;
-  const names = shown.join(", ") + (more > 0 ? ` and ${more} more` : "");
-  const one = others.length === 1;
-  const alsoOthers = others.length === 0 ? "" : ` (that includes ${names}, ${one ? "a tool that is" : "tools that are"} not on setup's list, which ${one ? "has" : "have"} not been looked at: \`${REFRESH_OTHER_COMMAND}\` looks, and brings ${one ? "it" : "them"} up to date or says why it cannot)`;
-  return `Agent guidance on this computer is from ${releaseWords(stamp)}; this is ${VERSION}, and what is out of date has not been checked yet${alsoOthers}. \`memgineering setup-state\` says what waits; until it does, do not call setup finished on this computer.`;
-}
-function pluginAnswerLines(o, answer) {
-  const labels = o.pluginLabels ?? [];
-  if (labels.length === 0) return [];
-  const where = joinLabels(labels);
-  if (answer === "yes") {
-    return [
-      `In ${where} the plugin already runs a session-start, a before-edit and an end-of-conversation hook of its own. YES adds setup's end-of-conversation hook next to the plugin's; a conversation is still kept once.`
-    ];
-  }
-  if (answer === "noHooks") {
-    return [
-      `In ${where} NO HOOKS removes setup's hooks only: the plugin's own hooks stay and keep running, and they are not switched off by the answer recorded here.`
-    ];
-  }
-  return [
-    `In ${where} PUT IT OFF leaves setup's hooks and the plugin's hooks exactly as they are.`
-  ];
-}
-function hintText(o) {
-  return `The guidance in ${o.recordedLabels.join(", ")} on this computer waits (${kindsOf(o)}). ` + (o.yes === null ? o.otherCommand === null ? "There is no command to run for it: `memgineering` on its own says what to tell the person. " : "" : `Tell the person what \`${o.yes}\` does (\`memgineering\` on its own says all of it), and ask. `) + (o.otherCommand === null ? "" : `For a tool that is not on setup's list, tell the person what \`${o.otherCommand}\` does (\`memgineering\` on its own says all of it), and ask: nothing else looks at it again or brings it up to date, a session start does not. `) + (o.notNow !== null && o.noHooks !== null ? `The hook has three answers: yes (that command), no hooks (\`${o.noHooks}\`), or put it off for this release (\`${o.notNow}\`). ` : "") + "Do not call setup finished on this computer.";
-}
-async function foundTools(recorded) {
-  const out = [];
-  for (const tool of recorded) {
-    if (await lstat13(join54(agentHome(), tool.dir)).catch(() => null) !== null) out.push(tool);
-  }
-  return out;
-}
-function effectsLines(o, effects, days, kind) {
-  const names = o.toolLabels.join(", ");
-  const lines2 = [];
-  const seen = effects === null ? null : effects[kind];
-  if (seen !== null) {
-    if (seen.hooksAdded.length > 0) {
-      lines2.push(
-        `It adds: ${seen.hooksAdded.join(", ")}. The end-of-conversation hook keeps each ended conversation \u2014 the person's messages and the final answers, secrets masked \u2014 on this computer for ${days} days, or sends it to the account brain once the account agreed to outside AI processing; it also adds again any other memgineering hook that is missing there.`
-      );
-    }
-    if (seen.hooksRemoved.length > 0) {
-      lines2.push(`It removes: ${seen.hooksRemoved.join(", ")}.`);
-    }
-    lines2.push(
-      `It rewrites memgineering's guide and sub-skill files in ${names}${seen.files.length > 0 ? ` (${seen.files.length} file(s))` : ""}, a file that differs and a file the refresh left included` + (kind === "noHooks" ? ", the guide with the tail that tells the agent to run the commands itself" : "") + (seen.edited.length > 0 ? `. It replaces ${seen.edited.length} file(s) that differ from what setup last wrote: ${seen.edited.join(", ")} \u2014 what the person typed in them is lost` : "") + (kind === "yes" ? ", and Codex may ask the person to approve its hooks again." : ".")
-    );
-  } else {
-    lines2.push(
-      kind === "yes" ? `It rewrites memgineering's guide and sub-skill files in ${names}, a file that differs and a file the refresh left included, adds the end-of-conversation hook and any other memgineering hook that is missing there where the hooks are recorded on, and Codex may ask the person to approve its hooks again.${COULD_NOT_LOOK}` : `It rewrites memgineering's guide and sub-skill files in ${names}, a file that differs and a file the refresh left included, and removes every memgineering hook from those tools.${COULD_NOT_LOOK}`
-    );
-  }
-  if (o.other.named) {
-    const asked = (kind === "yes" ? o.yes : o.noHooks) ?? o.yes ?? "";
-    lines2.push(...otherEffectLines(o.other, false, `${asked} --dry-run`));
-  }
-  lines2.push(
-    kind === "yes" ? 'It starts no sign-in, keeps the auto-update and hook answers recorded here, and writes only into those tools (a tool found on the machine and not named stays as it is). Its receipt will say "Added under the hooks already switched on \u2026 nobody was asked about it": that is the line a run leaves where the hook was added under an answer given before the hook existed, and it is said even after the person said yes.' : "It starts no sign-in, keeps the auto-update answer recorded here, records the hooks as off for this computer, and writes only into those tools (a tool found on the machine and not named stays as it is)."
-  );
-  return lines2;
-}
-async function fullText(o, effects) {
-  const days = await conversationRetentionDays();
-  const lines2 = [
-    `## The agent guidance on this computer needs the person.`,
-    "",
-    `The guide and sub-skills in ${o.recordedLabels.join(", ")} were written by ${releaseWords(o.recorded)}; this memgineering is ${o.running}. ` + (o.refreshed.length > 0 ? `${o.refreshed.join(", ")} ${o.refreshed.length === 1 ? "has" : "have"} been brought up to date by itself \u2014 only unedited text, nothing else. ` : "") + "What is left is not something it may do unasked:",
-    ""
-  ];
-  if (o.hookQuestion.length > 0) {
-    lines2.push(
-      `- A hook this release adds is not installed (${o.hookQuestion.join(", ")}). Tell the person what it keeps and ask. Three answers exist; none is run before they have answered.`
-    );
-  }
-  if (o.differs.length > 0) {
-    lines2.push(
-      `- ${o.differs.length} file(s) that differ from what setup last wrote: ${o.differs.join(", ")}. The command below replaces them with this release's text and says which it replaced; anything the person typed inside the setup block or the skill is lost, text outside the block is kept.`
-    );
-  }
-  if (o.markers.length > 0) {
-    lines2.push(
-      `- A guide whose markers are broken (${o.markers.join(", ")}). Nothing was written there. Setup reports the file and the repair; the guide's own marker lines have to be put right first.`
-    );
-  }
-  if (o.links.length > 0) {
-    lines2.push(
-      `- A file behind a link \u2014 the tool's folder, its skills folder, a sub-skill's folder or the file itself (${o.links.join(", ")}). It is never written through a link; setup says what it does for it.`
-    );
-  }
-  if (o.unwritable.length > 0) {
-    lines2.push(
-      `- A file the CLI does not replace: it has a second name, or its owner cannot write it (${o.unwritable.join(", ")}). The command below (setup) does replace it.`
-    );
-  }
-  if (o.odd.length > 0) {
-    lines2.push(
-      `- An entry that is not a plain file (${o.odd.join(", ")}): a pipe, a device or a folder where a file should be. It was not opened.`
-    );
-  }
-  if (o.hookFiles.length > 0) {
-    lines2.push(
-      `- A hooks file that does not read as JSON (${o.hookFiles.join(", ")}). Setup refuses it and says so; fix the file, then a later setup adds the hook. This is said once.`
-    );
-  }
-  if (o.autoUpdateOff) {
-    lines2.push(
-      "- Auto-update is off on this computer, so nothing is brought up to date by itself on this computer: a session start does not do it either. The command below brings the text up to date and keeps that answer."
-    );
-  }
-  if (o.untrusted) {
-    lines2.push(
-      "- This computer has no readable record of which release wrote the guidance, so nothing is brought up to date by itself on this computer and nothing was touched. The command below writes this release's text and records it."
-    );
-  }
-  if (o.behind.length > 0) {
-    lines2.push(
-      o.startMayRefresh ? `- The guide and sub-skill text in ${o.behind.join(", ")} is from an older release than this one. It is unedited, so the command below brings it up to date. Where memgineering's session-start hook runs in a tool, the next session start there brings the text up to date by itself and no command is needed${o.other.named ? " (this is true of the tools on setup's list only)" : ""}; if this notice is still shown after a new session, that hook is not running there (a tool that asks to trust a changed hook runs none of them until it is trusted there).` : `- The guide and sub-skill text in ${o.behind.join(", ")} is from an older release than this one. It is unedited, and ${noRefreshByItself(o)}: only the command below brings it up to date.`
-    );
-  }
-  if (o.failed.length > 0) {
-    lines2.push(
-      `- ${o.failed.length} file(s) could not be written (${o.failed.join(", ")}): a folder that cannot be written to, or a full disk. The first session start of each day tries it again, and the command below does it at once (so a person who repaired it can run the command, or wait for the next day's first start).`
-    );
-  }
-  if (o.other.named) {
-    for (const sentence of otherSentences(o.other, null)) lines2.push(`- ${sentence}`);
-  }
-  const names = o.toolLabels.join(", ");
-  if (o.yes !== null) {
-    lines2.push(
-      "",
-      o.hookQuestion.length > 0 ? "YES \u2014 run:" : "If the person agrees, run:",
-      "",
-      "```bash",
-      o.yes,
-      "```",
-      ""
-    );
-    lines2.push(...effectsLines(o, effects, days, "yes"));
-    if (o.hookQuestion.length > 0) lines2.push(...pluginAnswerLines(o, "yes"));
-    if (o.hookQuestion.length > 0) {
-      lines2.push(
-        "",
-        `NO HOOKS \u2014 run:`,
-        "",
-        "```bash",
-        o.noHooks ?? "",
-        "```",
-        "",
-        `It switches the hooks off for ${names}: every memgineering hook goes from those tools, the one that shows the person's rules before an edit included (rules are then shown only when the agent runs \`memgineering rules\`). There is no command for the new hook alone. It is recorded for the computer.`,
-        ...effectsLines(o, effects, days, "noHooks"),
-        ...pluginAnswerLines(o, "noHooks"),
-        "",
-        "PUT IT OFF \u2014 run:",
-        "",
-        "```bash",
-        o.notNow ?? "",
-        "```",
-        "",
-        "It installs and removes nothing and touches no tool file: it records on this computer that the question was put off for this release, which stops it being put again in this release. A later `setup` with the hooks on still adds the hook and says so; the question comes again in the next release.",
-        ...pluginAnswerLines(o, "notNow")
-      );
-    }
-  } else if (o.builtInWaits) {
-    lines2.push("", "Tell the person in one or two sentences.");
-  }
-  if (o.other.named) {
-    lines2.push(
-      "",
-      "TOOLS NOT ON SETUP'S LIST ONLY \u2014 if the person agrees, run:",
-      "",
-      "```bash",
-      REFRESH_OTHER_COMMAND,
-      "```",
-      "",
-      ...otherEffectLines(o.other, true, `${REFRESH_OTHER_COMMAND} --dry-run`)
-    );
-  }
-  lines2.push("", "Do not call setup finished on this computer.");
-  return lines2.join("\n");
-}
-async function viewOf(cfg, store, opts) {
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  const stampLower = stamp === null || semver8.gt(VERSION, stamp);
-  const left = store.left;
-  const hookFiles = left.hookFiles.filter((f) => !store.told.includes(f));
-  const builtInWaits = hasLeft(pendingLeft(store));
-  const recordedOthers = toolsOf(await readOtherTools()) ?? [];
-  const other = otherNamedFrom(recordedOthers, store);
-  const causes = builtInWaits || other.named;
-  const refreshedUnsaid = store.refreshed.length > 0 && !store.refreshedSaid;
-  if (!causes && !refreshedUnsaid) return null;
-  const installed2 = Object.keys(cfg.system.installed);
-  const recorded = TOOLS.filter(
-    (t) => !store.history.includes(t.id) && installed2.some((k) => k.startsWith(`${t.dir}/`))
-  );
-  const found = opts.full ? await holdingAndFound(cfg) : [];
-  const toolIds = opts.full ? found.map((t) => t.id) : store.effects?.toolIds ?? [];
-  const fixable = left.differs.length > 0 || left.unwritable.length > 0 || left.autoUpdateOff || left.untrusted || left.failed.length > 0 || left.hookQuestion.length > 0 || left.behind.length > 0;
-  const yes = (opts.full || left.behind.length > 0) && fixable && toolIds.length > 0 ? "memgineering setup --agent --no-login --tools " + toolIds.join(",") : null;
-  const view = {
-    recorded: cfg.system.guidanceVersion,
-    running: VERSION,
-    untrusted: left.untrusted,
-    autoUpdateOff: left.autoUpdateOff,
-    differs: left.differs,
-    markers: left.markers,
-    links: left.links,
-    unwritable: left.unwritable,
-    odd: left.odd,
-    hookQuestion: left.hookQuestion,
-    behind: labelsOf(left.behind),
-    startMayRefresh: startMayRefresh(cfg),
-    hookFiles,
-    builtInWaits,
-    other,
-    otherCommand: other.named ? REFRESH_OTHER_COMMAND : null,
-    failed: left.failed,
-    // A tool that is not on the list is named here only while the record names it for a reason: a
-    // current one is said nowhere.
-    recordedLabels: [
-      ...recorded.map((t) => t.label),
-      ...recordedOthers.filter(
-        (t) => [...other.behind, ...other.left, ...other.notLooked].some((n) => n.name === t.name)
-      ).map((t) => printable(t.name, 32))
-    ],
-    toolIds,
-    toolLabels: found.map((t) => t.label),
-    // The tools the question is about that have the plugin too (the check stored which: the hook
-    // process reads no plugin record, and neither does a page).
-    pluginLabels: TOOLS.filter(
-      (t) => toolIds.includes(t.id) && store.pluginIn.includes(t.id) && left.hookQuestion.some((q2) => q2.endsWith(`(${t.label})`))
-    ).map((t) => t.label),
-    // What the LAST CHECK found: a tool it brought up to date and that is not behind again.
-    refreshed: TOOLS.filter(
-      (t) => store.refreshed.includes(t.id) && !left.behind.includes(t.id)
-    ).map((t) => t.label),
-    yes,
-    noHooks: yes === null || left.hookQuestion.length === 0 ? null : `${yes} --hook off`,
-    notNow: left.hookQuestion.length === 0 ? null : "memgineering setup --hook-defer",
-    onlyRefreshed: !causes,
-    line: "",
-    full: "",
-    hint: "",
-    said: () => markSaid({ refreshed: refreshedUnsaid || view.refreshed.length > 0, told: hookFiles })
-  };
-  view.line = causes ? waitingLine(view) : refreshedLine(view);
-  if (opts.full) {
-    view.full = causes ? await fullText(view, store.effects) : view.line;
-    view.hint = causes ? hintText(view) : view.line;
-  }
-  return view;
-}
-async function guidanceFromStore(cfg) {
-  if (isCarriedCopy()) return null;
-  const inner = await guidanceFromStoreOf(cfg);
-  const record = await readOtherTools();
-  const extra = record.state === "unusable" ? record.problem.words : [keptLine(record.kept), forgettingLine(record.forgetting)].filter((l) => l !== null).join(" ") || null;
-  if (extra === null) return inner;
-  return {
-    line: inner === null ? extra : `${extra}
-${inner.line}`,
-    said: inner?.said ?? (async () => {
-    })
-  };
-}
-async function guidanceFromStoreOf(cfg) {
-  if (!isSetUp(cfg)) return null;
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  if (stamp !== null && semver8.lt(VERSION, stamp)) return null;
-  const stampLower = stamp === null || semver8.gt(VERSION, stamp);
-  const store = await trustedStore(cfg);
-  if (store === null) {
-    const installed2 = Object.keys(cfg.system.installed);
-    const named2 = TOOLS.some((t) => installed2.some((k) => k.startsWith(`${t.dir}/`)));
-    const others = toolsOf(await readOtherTools()) ?? [];
-    if (stampLower && (named2 || others.length > 0)) {
-      return {
-        line: stampOnlyLine(
-          cfg.system.guidanceVersion,
-          others.map((t) => t.name)
-        ),
-        said: async () => {
-        }
-      };
-    }
-    if (others.length === 0) return null;
-    const view2 = await viewOf(cfg, emptyStoreFor(cfg), { full: false });
-    return view2 === null ? null : { line: view2.line, said: view2.said };
-  }
-  const view = await viewOf(cfg, store, { full: false });
-  if (view === null) return null;
-  return { line: view.line, said: view.said };
-}
-async function liveGuidance(cfg) {
-  if (isCarriedCopy()) return null;
-  if (!isSetUp(cfg)) return null;
-  const stamp = asRelease(cfg.system.guidanceVersion);
-  if (stamp !== null && semver8.lt(VERSION, stamp)) return null;
-  const stampLower = stamp === null || semver8.gt(VERSION, stamp);
-  const stored = await trustedStore(cfg);
-  const others = toolsOf(await readOtherTools()) ?? [];
-  const otherNamed = others.length > 0 && otherNamedFrom(others, stored).named;
-  if (!stampLower && !otherNamed && (stored === null || !(hasLeft(pendingLeft(stored)) || Object.values(stored.tools).some((t) => semver8.lt(t.text, VERSION))))) {
-    return null;
-  }
-  const result = await checkGuidance({ refresh: false, waitMs: 1e3 });
-  const store = result?.store ?? await trustedStore(cfg) ?? (others.length > 0 ? emptyStoreFor(cfg) : null);
-  if (store === null) return null;
-  const view = await viewOf(cfg, store, { full: true });
-  return view === null || view.onlyRefreshed ? null : view;
-}
-async function startWorkerFromHook() {
-  try {
-    if (await needsWorker(await loadConfig())) startGuidanceWorker({ refresh: true });
-  } catch {
-  }
-}
-var WORKER_LIMIT_MS, toolsInRecord, asRelease, startMayRefresh, workerCouldChange, KINDS, kindsOf, PAGE_OTHER_TOOLS, releaseWords, labelsOf, joinLabels, COULD_NOT_LOOK;
-var init_guidance_upkeep = __esm({
-  "src/commands/guidance-upkeep.ts"() {
-    "use strict";
-    init_atomic();
-    init_brand();
-    init_config();
-    init_other_tools_record();
-    init_conversation_archive();
-    init_guidance_store();
-    init_guidance_worker_start();
-    init_hook_refresh();
-    init_next_step();
-    init_plugin_runtime();
-    init_setup_tool_state();
-    init_path_lock();
-    init_setup_progress2();
-    init_version();
-    init_guidance_other();
-    init_setup();
-    WORKER_LIMIT_MS = 2e4;
-    toolsInRecord = (installed2) => {
-      const keys = Object.keys(installed2);
-      return TOOLS.filter((tool) => keys.some((key2) => key2.startsWith(`${tool.dir}/`)));
-    };
-    asRelease = (v) => typeof v === "string" && semver8.valid(v) !== null ? v : null;
-    startMayRefresh = (cfg) => cfg.system.autoUpdate !== "off" && asRelease(cfg.system.guidanceVersion) !== null;
-    workerCouldChange = (store, cfg) => startMayRefresh(cfg) && store.left.behind.some((id) => {
-      const tool = TOOLS.find((t) => t.id === id);
-      return tool !== void 0 && !store.left.failed.some((k) => k.startsWith(`${tool.dir}/`));
-    });
-    KINDS = [
-      [(o) => o.hookQuestion.length > 0, "a hook this release adds"],
-      [(o) => o.differs.length > 0, "a file that differs from what setup last wrote"],
-      [(o) => o.markers.length > 0, "a guide whose markers are broken"],
-      [(o) => o.links.length > 0, "a file behind a link"],
-      [(o) => o.unwritable.length > 0, "a file the CLI does not replace (a second name, or read-only)"],
-      [(o) => o.odd.length > 0, "an entry that is not a plain file"],
-      [(o) => o.hookFiles.length > 0, "a hooks file setup cannot read"],
-      [(o) => o.autoUpdateOff, "auto-update is off"],
-      [(o) => o.untrusted, "a record setup left that cannot be trusted"],
-      [(o) => o.failed.length > 0, "a file that could not be written"],
-      [
-        (o) => o.behind.length > 0,
-        "guide and sub-skill text from an older release that nothing has refreshed"
-      ]
-    ];
-    kindsOf = (o) => [...KINDS.filter(([has]) => has(o)).map(([, words]) => words), ...otherKinds(o.other)].join(", ");
-    PAGE_OTHER_TOOLS = 2;
-    releaseWords = (recorded) => recorded === void 0 ? "an unknown release" : `release ${recorded}`;
-    labelsOf = (ids) => TOOLS.filter((t) => ids.includes(t.id)).map((t) => t.label);
-    joinLabels = (labels) => labels.join(" and ");
-    COULD_NOT_LOOK = " (What it would do could not be looked at: an entry in a tool's folder is not a plain file.)";
-  }
-});
-
-// src/lib/next-step.ts
-import { access as access4, mkdir as mkdir30, readFile as readFile50, writeFile as writeFile23 } from "fs/promises";
-import { join as join55 } from "path";
-function isSetUp(cfg) {
-  return Object.keys(cfg.system.installed).length > 0;
-}
-function terminalLocale(env) {
-  return env["LC_ALL"] || env["LC_MESSAGES"] || env["LANG"] || Intl.DateTimeFormat().resolvedOptions().locale || "";
-}
-function personSetupLine(env = process.env) {
-  return /^ko(?:[_.@-]|$)/i.test(terminalLocale(env)) ? PERSON_SETUP_LINE.ko : PERSON_SETUP_LINE.en;
-}
-function connectedMarker(at2) {
-  return join55(brandHome(), `setup-connected-shown-${at2.replace(/[^0-9A-Za-z]/g, "")}`);
-}
-async function connectedNoticeShown(at2) {
-  return readFile50(connectedMarker(at2), "utf8").then(
-    () => true,
-    () => false
-  );
-}
-async function markConnectedNoticeShown(at2) {
-  try {
-    await mkdir30(brandHome(), { recursive: true });
-    await writeFile23(connectedMarker(at2), `${(/* @__PURE__ */ new Date()).toISOString()}
-`);
-  } catch {
-  }
-}
-async function claimFullSetupNotice() {
-  const marker = join55(brandHome(), "setup-notice-shown");
-  try {
-    await readFile50(marker, "utf8");
-    return false;
-  } catch {
-  }
-  try {
-    await mkdir30(brandHome(), { recursive: true });
-    await writeFile23(marker, `${(/* @__PURE__ */ new Date()).toISOString()}
-`);
-  } catch {
-  }
-  return true;
-}
-function dayOf2(now) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-async function claimRefreshNoticeToday(now = /* @__PURE__ */ new Date()) {
-  const marker = join55(brandHome(), "guidance-notice-shown");
-  const today = `${VERSION} ${dayOf2(now)}`;
-  const last = await readFile50(marker, "utf8").then(
-    (text) => text.trim(),
-    () => null
-  );
-  if (last === today) return false;
-  await markRefreshNoticeShown(now);
-  return true;
-}
-async function refreshNoticeDueToday(now = /* @__PURE__ */ new Date()) {
-  const last = await readFile50(join55(brandHome(), "guidance-notice-shown"), "utf8").then(
-    (text) => text.trim(),
-    () => null
-  );
-  return last !== `${VERSION} ${dayOf2(now)}`;
-}
-async function markRefreshNoticeShown(now = /* @__PURE__ */ new Date()) {
-  try {
-    await mkdir30(brandHome(), { recursive: true });
-    await writeFile23(join55(brandHome(), "guidance-notice-shown"), `${VERSION} ${dayOf2(now)}
-`);
-  } catch {
-  }
-}
-async function claimFirstRunPersonLine() {
-  const exists4 = (path) => access4(path).then(
-    () => true,
-    () => false
-  );
-  if (await exists4(configPath())) return false;
-  const marker = join55(brandHome(), "person-line-shown");
-  if (await exists4(marker)) return false;
-  try {
-    await mkdir30(brandHome(), { recursive: true });
-    await writeFile23(marker, `${(/* @__PURE__ */ new Date()).toISOString()}
-`);
-  } catch {
-  }
-  return true;
-}
-function confirmUploadNotice(p) {
-  const who = p.account_email ?? "the account `setup --web` connected";
-  const command = printedCommand([
-    "memgineering",
-    "push",
-    "--vault",
-    p.path,
-    ...p.brain_id && UUID2.test(p.brain_id) ? ["--brain", p.brain_id] : []
-  ]);
-  const upload = command === null ? "If that is your user's account, upload them with `memgineering push --vault` naming that folder \u2014 its path cannot be written out as one command line here, so no command is printed." : `If that is your user's account, this uploads them:
-
-\`\`\`bash
-${command}
-\`\`\``;
-  return `## Notes are waiting to be uploaded \u2014 after a check.
-
-\`memgineering setup --web\` chose to upload \`${p.path}\` to a brain on **${who}**.
-This machine has not sent them: an upload decided on the setup screen waits
-until somebody here has seen which account would receive the notes.
-
-${upload}
-
-If it is not, \`memgineering logout\` disconnects this machine from that account
-and nothing is uploaded. If you are not sure which it is, ask them.`;
-}
-function setupConnectedNotice(c2) {
-  const who = c2.email ?? "an account with no email on record";
-  return `## This machine is signed in as **${who}**.
-
-\`memgineering setup --web\` connected it to that account. If that is not your user's account,
-\`memgineering logout\` disconnects it, and nothing they write reaches that brain.`;
-}
-function nextStepFor(cfg, signedIn = false, seen = {}) {
-  if (cfg.system.pendingUpload) {
-    return { id: "confirm_upload", markdown: confirmUploadNotice(cfg.system.pendingUpload) };
-  }
-  if (cfg.system.setupConnected && !seen.connected) {
-    return { id: "setup_connected", markdown: setupConnectedNotice(cfg.system.setupConnected) };
-  }
-  if (signedIn && cfg.brain.cloud === void 0) {
-    return { id: "point_at_a_brain", markdown: POINT_AT_A_BRAIN };
-  }
-  if (isSetUp(cfg) && seen.guidance !== void 0 && seen.guidance !== null) {
-    return {
-      id: "refresh_guidance",
-      markdown: seen.guidance.full,
-      line: seen.guidance.line,
-      ...seen.guidance.said === void 0 ? {} : { said: seen.guidance.said }
-    };
-  }
-  if (cfg.brain.cloud !== void 0 && cfg.brain.cloud.api_url === apiUrl()) return null;
-  if (!isSetUp(cfg) && seen.plugin !== true) {
-    return { id: "finish_setup", markdown: FINISH_SETUP };
-  }
-  if (cfg.brain.brains.length === 0 && cfg.brain.cloud === void 0) {
-    return { id: "connect_a_brain", markdown: CONNECT_A_BRAIN };
-  }
-  return null;
-}
-async function currentNextStep(who = {}) {
-  try {
-    const stored = await readCredentials().catch(() => null);
-    const cfg = await loadConfig();
-    const connected = cfg.system.setupConnected ? await connectedNoticeShown(cfg.system.setupConnected.at) : false;
-    let guidance = null;
-    if (who.guidance !== false && isSetUp(cfg) && (who.session === true || who.full === true || await refreshNoticeDueToday())) {
-      const upkeep = await Promise.resolve().then(() => (init_guidance_upkeep(), guidance_upkeep_exports));
-      if (who.full === true) {
-        const view = await upkeep.liveGuidance(cfg);
-        if (view !== null) guidance = { line: view.line, full: view.full, said: view.said };
-      } else {
-        const heard = await upkeep.guidanceFromStore(cfg);
-        if (heard !== null) guidance = { line: heard.line, full: heard.line, said: heard.said };
-      }
-    }
-    const plugin = isSetUp(cfg) ? false : who.assumePlugin === true || isCarriedCopy() || who.hook !== true && await anyPluginPresent();
-    return nextStepFor(cfg, stored !== null && stored.api_url === apiUrl(), {
-      connected,
-      guidance,
-      plugin
-    });
-  } catch {
-    return null;
-  }
-}
-var FINISH_SETUP, SETUP_NUDGE, PERSON_SETUP_LINE, CONNECT_A_BRAIN, POINT_AT_A_BRAIN, UUID2;
-var init_next_step = __esm({
-  "src/lib/next-step.ts"() {
-    "use strict";
-    init_brand();
-    init_api_client();
-    init_credentials();
-    init_config();
-    init_plugin_host();
-    init_plugin_runtime();
-    init_version();
-    init_shell_quote();
-    FINISH_SETUP = `## memgineering is installed, but not set up yet.
-
-Nothing is connected: there is no brain to read, and the agent tools on this
-machine have no memgineering guidance yet. Setup is one command:
-
-\`\`\`bash
-memgineering setup --web
-\`\`\`
-
-It does NOT wait for them. It returns in a few seconds \u2014 measured \u2014 and leaves
-a setup screen open in their browser at memgineering.com, where they sign in.
-Nothing is installed until they have, and this machine picks it up on its own.
-
-If they have not already asked you to set it up, ask them first \u2014 it opens a
-browser window on their computer. Once you run it, tell them in their language
-that the setup screen is open. It prints a short code first: show it to them,
-because the screen asks them to compare it.
-
-No browser on this machine (a server, a container, a sandbox)? Run
-\`memgineering setup --web --print-url\` and give them the link to open on the
-computer they are actually sitting at.
-
-\`setup --agent\` answers every setup question on their behalf, and
-\`--no-login\` answers the biggest one \u2014 no account, so the memory cannot follow
-them to another machine. Use it only when they have said they would rather you
-decided, or when this machine cannot reach a browser and \`--print-url\` is no
-use to them either.
-
-Setup's output then says how to connect their brain \u2014 create one, pick one, or
-move existing notes up.
-
-The \`memgineering-setup\` skill covers what comes after.`;
-    SETUP_NUDGE = "memgineering is installed, but not set up yet. `memgineering setup --web` opens a setup screen in their browser and does NOT wait for them \u2014 ask them first unless they asked you to set it up.\nThe full notes: run `memgineering` on its own.";
-    PERSON_SETUP_LINE = {
-      en: "Tell your AI: \u201Cinstall and set up memgineering\u201D",
-      ko: "AI\uC5D0\uAC8C \u300Cmemgineering \uC124\uCE58\uD558\uACE0 \uC138\uD305\uD574 \uC918\u300D\uB77C\uACE0 \uB9D0\uD558\uC138\uC694"
-    };
-    CONNECT_A_BRAIN = `## memgineering is set up, and no brain is connected.
-
-A brain is where their memory lives. Until one is connected there is nothing
-to recall and nowhere to remember. Where it lives is your user's choice:
-
-\`\`\`bash
-memgineering setup-state                                  # the setup steps, from the first one
-memgineering init <empty-folder> --areas --locale <ko|en> # a brain on this computer, in ten areas
-\`\`\`
-
-Notes they already keep are brought into the brain as material during setup \u2014
-copied in, the folder itself left as it is. Never make the notes folder itself
-the brain.
-
-Read \`memgineering-setup\` for accounts and which of their tools this reaches.
-
-Synced instead? \`memgineering login\`, then \`memgineering create <name> --areas --locale <ko|en>\`.`;
-    POINT_AT_A_BRAIN = `## Signed in, and this machine reads no brain yet.
-
-\`memgineering brains\` lists what is on the account.
-\`memgineering use --brain <name>\` points this machine at one.
-\`memgineering create <name> --areas --locale <ko|en>\` makes one and points here, when the account has none yet.
-`;
-    UUID2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  }
-});
-
 // src/lib/provenance.ts
 import { execFile, spawn as spawn4 } from "child_process";
 import { realpath as realpath8 } from "fs/promises";
-import { dirname as dirname22, join as join56, resolve as resolve19 } from "path";
+import { dirname as dirname15, join as join41, resolve as resolve10 } from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 import { promisify } from "util";
 async function detectProvenance(selfPath, opts = {}) {
   const entry2 = selfPath ?? fileURLToPath4(import.meta.url);
-  const selfDir = await realpath8(dirname22(entry2)).catch(() => dirname22(entry2));
-  if (readCarriedMarker(join56(selfDir, "..")) !== null) {
+  const selfDir = await realpath8(dirname15(entry2)).catch(() => dirname15(entry2));
+  if (readCarriedMarker(join41(selfDir, "..")) !== null) {
     return {
       kind: "plugin",
       selfDir,
@@ -19474,13 +18076,13 @@ async function prefixOf(bin, args) {
   }
 }
 function isInside2(child, parent) {
-  const c2 = resolve19(child);
-  const p = resolve19(parent);
+  const c2 = resolve10(child);
+  const p = resolve10(parent);
   return c2 === p || c2.startsWith(p.endsWith("/") ? p : `${p}/`);
 }
 async function unreachableByName(selfPath) {
   const entry2 = selfPath ?? fileURLToPath4(import.meta.url);
-  const selfDir = await realpath8(dirname22(entry2)).catch(() => dirname22(entry2));
+  const selfDir = await realpath8(dirname15(entry2)).catch(() => dirname15(entry2));
   if (!/[\\/](node_modules|_npx|_cacache)[\\/]/.test(`${selfDir}/`)) return null;
   const p = await detectProvenance(entry2);
   return p.kind === "local" || p.kind === "npx" ? p.reason : null;
@@ -19496,7 +18098,7 @@ var init_provenance = __esm({
         kind: "npm",
         bin: "npm",
         prefixArgs: ["prefix", "-g"],
-        moduleRoot: (prefix2) => process.platform === "win32" ? join56(prefix2, "node_modules") : join56(prefix2, "lib", "node_modules"),
+        moduleRoot: (prefix2) => process.platform === "win32" ? join41(prefix2, "node_modules") : join41(prefix2, "lib", "node_modules"),
         install: "npm i -g memgineering@latest"
       },
       {
@@ -19549,7 +18151,7 @@ function replacedReadOnlyNotice(info) {
     json: { was_read_only: true, earlier_read_only_still_live: true }
   };
 }
-async function report2(setupToken, state, detail, code) {
+async function report(setupToken, state, detail, code) {
   try {
     await apiRequest({
       method: "POST",
@@ -19608,7 +18210,7 @@ async function applySignIn(setupToken, claim, detected) {
       }
     });
   }
-  await report2(setupToken, "applying", "\uC124\uC815\uC744 \uC4F0\uB294 \uC911\uC774\uC5D0\uC694.", "writing_config");
+  await report(setupToken, "applying", "\uC124\uC815\uC744 \uC4F0\uB294 \uC911\uC774\uC5D0\uC694.", "writing_config");
   const { choice, defaultsTaken, hooksAdded } = await unansweredPreview(detected);
   const results = await applySetup(choice, false);
   const refusals = results.filter((r) => r.result === "refused");
@@ -19652,15 +18254,15 @@ async function waitAndApply(setupToken, opts) {
       if (code === "setup_session_used") return "expired";
     }
     if (answer) {
-      await report2(setupToken, "applying");
+      await report(setupToken, "applying");
       try {
         const done = await applySignIn(setupToken, answer, opts.detected);
-        await report2(setupToken, "done", "\uC124\uCE58\uB97C \uB9C8\uCCE4\uC5B4\uC694.", "done");
+        await report(setupToken, "done", "\uC124\uCE58\uB97C \uB9C8\uCCE4\uC5B4\uC694.", "done");
         return done;
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         const code = err.code === "conflict" ? "different_account" : "failed";
-        await report2(setupToken, "failed", message.slice(0, 400), code);
+        await report(setupToken, "failed", message.slice(0, 400), code);
         throw err;
       }
     }
@@ -19953,16 +18555,16 @@ __export(setup_exports, {
   unansweredPreview: () => unansweredPreview,
   unaskedInPlainWords: () => unaskedInPlainWords
 });
-import { createHash as createHash18 } from "crypto";
-import { constants as constants5 } from "fs";
-import { access as access5, lstat as lstat14, mkdir as mkdir31, readFile as readFile51, rmdir as rmdir2, stat as stat22, unlink as unlink9 } from "fs/promises";
-import { dirname as dirname23, join as join57, sep as sep9 } from "path";
+import { createHash as createHash14 } from "crypto";
+import { constants as constants4 } from "fs";
+import { access as access3, lstat as lstat12, mkdir as mkdir18, readFile as readFile37, rmdir as rmdir2, stat as stat14, unlink as unlink6 } from "fs/promises";
+import { dirname as dirname16, join as join42, sep as sep6 } from "path";
 import { fileURLToPath as fileURLToPath5 } from "url";
-import { Command as Command42 } from "commander";
-import prompts6 from "prompts";
-import { homedir as homedir8 } from "os";
+import { Command as Command7 } from "commander";
+import prompts2 from "prompts";
+import { homedir as homedir6 } from "os";
 function setupCommand() {
-  return new Command42("setup").description("install into your agents, and point at a brain (--dry-run to only report)").option("--agent", "non-interactive: take every answer from flags").option("--human", "interactive: choose from a list").option("--web", "open a screen in the browser and answer it there").option("--print-url", "with --web: print the URL instead of opening a browser").option(
+  return new Command7("setup").description("install into your agents, and point at a brain (--dry-run to only report)").option("--agent", "non-interactive: take every answer from flags").option("--human", "interactive: choose from a list").option("--web", "open a screen in the browser and answer it there").option("--print-url", "with --web: print the URL instead of opening a browser").option(
     "--wait",
     "with --web: block until the screen is finished, even with nobody watching the terminal"
   ).option(
@@ -20175,7 +18777,7 @@ function setupCommand() {
          * wrong. Present only when scoped, so the common case stays quiet
          * and the unusual one cannot be mistaken for it.
          */
-        ...agentHome() !== homedir8() ? { agent_home: agentHome() } : {},
+        ...agentHome() !== homedir6() ? { agent_home: agentHome() } : {},
         ...other.managed.length > 0 ? { other_tools: other.managed } : {},
         ...other.forgotten !== void 0 ? { forgotten: other.forgotten } : {},
         ...unclaimed.length > 0 ? { unclaimed_guides: unclaimed } : {},
@@ -20457,7 +19059,7 @@ async function putHookQuestionOff(opts) {
 }
 async function keysOfRecordedSystem() {
   try {
-    const raw = JSON.parse(await readFile51(configPath(), "utf8"));
+    const raw = JSON.parse(await readFile37(configPath(), "utf8"));
     return new Set(Object.keys(raw.system ?? {}));
   } catch {
     return /* @__PURE__ */ new Set();
@@ -20606,7 +19208,7 @@ async function refreshOtherTools(opts, command) {
 async function applySetup(choice, dryRun, otherTools = "look") {
   if (dryRun) return applySetupBody(choice, dryRun, void 0, otherTools);
   try {
-    await mkdir31(brandHome(), { recursive: true });
+    await mkdir18(brandHome(), { recursive: true });
   } catch (err) {
     throw stateFolderError(err);
   }
@@ -20847,7 +19449,7 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
         await probeHold("writes", dryRun);
       }
       await assertMine();
-      const hubPath = join57(agentHome(), tool.hubFile);
+      const hubPath = join42(agentHome(), tool.hubFile);
       const written = await injectBlock(
         hubPath,
         hub + tailFor(tool, choice.hook),
@@ -20864,8 +19466,8 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
       });
       if (!dryRun && written.after !== null) mark(hubPath, written.after);
       for (const skill of BRAND.subSkills) {
-        const content = await loadAsset(join57(skill, "SKILL.md"));
-        const path = join57(agentHome(), tool.skillsDir, skill, "SKILL.md");
+        const content = await loadAsset(join42(skill, "SKILL.md"));
+        const path = join42(agentHome(), tool.skillsDir, skill, "SKILL.md");
         await assertMine();
         const out = await writeIfDifferent(path, content, dryRun);
         results.push({
@@ -21012,9 +19614,9 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
   }
   async function missingDirs(dir) {
     const missing = [];
-    for (let d = dir; await lstat14(d).catch(() => null) === null; d = dirname23(d)) {
+    for (let d = dir; await lstat12(d).catch(() => null) === null; d = dirname16(d)) {
       missing.push(d);
-      if (dirname23(d) === d) break;
+      if (dirname16(d) === d) break;
     }
     return missing;
   }
@@ -21035,7 +19637,7 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
       const key2 = keyOf2(path);
       if (first && !first.touched.has(key2)) first.touched.set(key2, installed2[key2]);
     };
-    const original = first ? await readFile51(tool.file, "utf8") : null;
+    const original = first ? await readFile37(tool.file, "utf8") : null;
     await assertMine();
     await probeHold("other-guide", dryRun);
     const written = await injectBlock(
@@ -21047,7 +19649,7 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
       installed2[keyOf2(tool.file)]
     );
     if (first && original !== null && !dryRun && written.outcome !== "unchanged" && written.outcome !== "refused") {
-      const after = await readFile51(tool.file, "utf8");
+      const after = await readFile37(tool.file, "utf8");
       first.undo.push(() => writeGuideFile(tool.file, original, after));
     }
     note2("guide", written.outcome, {
@@ -21075,17 +19677,17 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
     const skillDirs = [];
     if (first) {
       for (const skill of BRAND.subSkills) {
-        const d = join57(tool.skillsDir, skill);
-        if (await lstat14(d).catch(() => null) === null) skillDirs.push(d);
+        const d = join42(tool.skillsDir, skill);
+        if (await lstat12(d).catch(() => null) === null) skillDirs.push(d);
       }
       first.undo.push(async () => {
         for (const d of [...skillDirs, ...madeDirs]) await rmdir2(d).catch(() => void 0);
       });
     }
     for (const skill of BRAND.subSkills) {
-      const path = join57(tool.skillsDir, skill, "SKILL.md");
-      const content = await loadAsset(join57(skill, "SKILL.md"));
-      if (await lstat14(path).catch(() => null) !== null && installed2[keyOf2(path)] === void 0) {
+      const path = join42(tool.skillsDir, skill, "SKILL.md");
+      const content = await loadAsset(join42(skill, "SKILL.md"));
+      if (await lstat12(path).catch(() => null) !== null && installed2[keyOf2(path)] === void 0) {
         const there = await readHostFile(path);
         note2(
           skill,
@@ -21102,7 +19704,7 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
       }
       await assertMine();
       const out = await writeIfDifferent(path, content, dryRun);
-      if (first && !dryRun && out.outcome === "injected") first.undo.push(() => unlink9(path));
+      if (first && !dryRun && out.outcome === "injected") first.undo.push(() => unlink6(path));
       if (first && !dryRun && out.outcome === "updated" && out.before !== null) {
         const was = out.before;
         first.undo.push(() => writeThenRename(path, was));
@@ -21199,17 +19801,17 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
     } else if (problem !== null && problem.reason === "missing") {
       note2("guide", "unchanged");
     } else if (problem !== null) {
-      const seen = await readFile51(tool.file, "utf8").catch(() => null);
+      const seen = await readFile37(tool.file, "utf8").catch(() => null);
       if (seen !== null && ownLineMarkers(seen).starts.length + ownLineMarkers(seen).ends.length === 0) {
         note2("guide", "unchanged");
       } else {
         const missing = [];
-        if (!await access5(tool.file, constants5.R_OK).then(
+        if (!await access3(tool.file, constants4.R_OK).then(
           () => true,
           () => false
         ))
           missing.push("readable");
-        if (!await access5(tool.file, constants5.W_OK).then(
+        if (!await access3(tool.file, constants4.W_OK).then(
           () => true,
           () => false
         ))
@@ -21223,7 +19825,7 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
         });
       }
     } else {
-      const text = await readFile51(tool.file, "utf8");
+      const text = await readFile37(tool.file, "utf8");
       const recordedHash = installed2[keyOf2(tool.file)];
       const ours = recordedHash === void 0 ? null : findRecordedBlock(text, (region) => fingerprint(region) === recordedHash);
       const marks = ownLineMarkers(text);
@@ -21252,20 +19854,20 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
     }
     delete installed2[keyOf2(tool.file)];
     for (const skill of BRAND.subSkills) {
-      const path = join57(tool.skillsDir, skill, "SKILL.md");
+      const path = join42(tool.skillsDir, skill, "SKILL.md");
       const recordedHash = installed2[keyOf2(path)];
       if (moved.skills !== null) {
         delete installed2[keyOf2(path)];
         left(skill, path, `${path} was left where it is: ${moved.skills.message}.`);
         continue;
       }
-      const info = await lstat14(path).catch(() => null);
+      const info = await lstat12(path).catch(() => null);
       if (info === null) {
         delete installed2[keyOf2(path)];
         note2(skill, "unchanged");
         continue;
       }
-      const text = info.isFile() ? await readFile51(path, "utf8").catch(() => null) : null;
+      const text = info.isFile() ? await readFile37(path, "utf8").catch(() => null) : null;
       const provable = recordedHash !== void 0 && text !== null && fingerprint(text) === recordedHash;
       if (!provable) {
         delete installed2[keyOf2(path)];
@@ -21280,7 +19882,7 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
         if (!dryRun) {
           await probeHold("forget-skill", dryRun);
           await assertMine();
-          await unlink9(path);
+          await unlink6(path);
         }
         delete installed2[keyOf2(path)];
         note2(skill, "removed");
@@ -21294,11 +19896,11 @@ async function applySetupBody(choice, dryRun, stillMine, otherTools = "look") {
       const tidy2 = async (dir) => {
         await rmdir2(dir).catch(() => void 0);
       };
-      for (const skill of BRAND.subSkills) await tidy2(join57(tool.skillsDir, skill));
-      if (tool.skillsDir === join57(await realLocation(brandHome()), "other-tools", tool.name, "skills")) {
+      for (const skill of BRAND.subSkills) await tidy2(join42(tool.skillsDir, skill));
+      if (tool.skillsDir === join42(await realLocation(brandHome()), "other-tools", tool.name, "skills")) {
         await tidy2(tool.skillsDir);
-        await tidy2(dirname23(tool.skillsDir));
-        await tidy2(dirname23(dirname23(tool.skillsDir)));
+        await tidy2(dirname16(tool.skillsDir));
+        await tidy2(dirname16(dirname16(tool.skillsDir)));
       }
     }
   }
@@ -21307,7 +19909,7 @@ async function checkFirstAdd(tool, installed2) {
   const refuseAdd = (message, hint) => {
     throw memgError(OTHER_TOOL_CODE, message, hint);
   };
-  const text = await readFile51(tool.file, "utf8").catch(() => null);
+  const text = await readFile37(tool.file, "utf8").catch(() => null);
   if (text !== null) {
     const marks = ownLineMarkers(text);
     const recordedHash = installed2[installedKey(tool.file)];
@@ -21325,16 +19927,16 @@ async function checkFirstAdd(tool, installed2) {
     );
   }
   for (const skill of BRAND.subSkills) {
-    const folder = join57(tool.skillsDir, skill);
-    const path = join57(folder, "SKILL.md");
-    const folderInfo = await lstat14(folder).catch(() => null);
+    const folder = join42(tool.skillsDir, skill);
+    const path = join42(folder, "SKILL.md");
+    const folderInfo = await lstat12(folder).catch(() => null);
     if (folderInfo !== null && !folderInfo.isDirectory()) {
       refuseAdd(
         `${folder} is a file, where setup needs a folder for a skill`,
         "Move it away or name another folder with --skills-dir, then run the command again."
       );
     }
-    const fileInfo = await lstat14(path).catch(() => null);
+    const fileInfo = await lstat12(path).catch(() => null);
     if (fileInfo !== null && !fileInfo.isFile()) {
       refuseAdd(
         `${path} is not a regular file, where setup writes a skill`,
@@ -21343,8 +19945,8 @@ async function checkFirstAdd(tool, installed2) {
     }
     let needsWrite = true;
     if (fileInfo !== null) {
-      const there = await readFile51(path, "utf8").catch(() => null);
-      const current = await loadAsset(join57(skill, "SKILL.md"));
+      const there = await readFile37(path, "utf8").catch(() => null);
+      const current = await loadAsset(join42(skill, "SKILL.md"));
       const recorded = installed2[installedKey(path)] !== void 0;
       if (!recorded && there !== current) {
         refuseAdd(
@@ -21450,9 +20052,9 @@ function installedKey(path) {
 async function claimedKeys(record) {
   const claimed = /* @__PURE__ */ new Set();
   for (const tool of TOOLS) {
-    claimed.add(installedKey(join57(agentHome(), tool.hubFile)));
+    claimed.add(installedKey(join42(agentHome(), tool.hubFile)));
     for (const skill of BRAND.subSkills) {
-      claimed.add(installedKey(join57(agentHome(), tool.skillsDir, skill, "SKILL.md")));
+      claimed.add(installedKey(join42(agentHome(), tool.skillsDir, skill, "SKILL.md")));
     }
   }
   if (record.state !== "unusable") {
@@ -21464,7 +20066,7 @@ async function claimedKeys(record) {
   ]) {
     claimed.add(installedKey(tool.file));
     for (const skill of BRAND.subSkills) {
-      claimed.add(installedKey(join57(tool.skillsDir, skill, "SKILL.md")));
+      claimed.add(installedKey(join42(tool.skillsDir, skill, "SKILL.md")));
     }
   }
   return claimed;
@@ -21545,7 +20147,7 @@ function globalInstallHint(reason2, hooks) {
   return `${hooks ? "The hooks and the guide call" : "The guide tells your agent to run"} \`memgineering\` by name, and ${reason2} \u2014
 so nothing reaches it until a global install exists: \`npm i -g memgineering\`. Nothing needs re-running after that.`;
 }
-function linesOf3(text, needle) {
+function linesOf2(text, needle) {
   const lines2 = [];
   for (let at2 = text.indexOf(needle); at2 !== -1; at2 = text.indexOf(needle, at2 + needle.length)) {
     lines2.push(text.slice(0, at2).split("\n").length);
@@ -21553,8 +20155,8 @@ function linesOf3(text, needle) {
   return lines2;
 }
 function markerFindings(text) {
-  const starts = linesOf3(text, BRAND.hubMarkerStart);
-  const ends = linesOf3(text, BRAND.hubMarkerEnd);
+  const starts = linesOf2(text, BRAND.hubMarkerStart);
+  const ends = linesOf2(text, BRAND.hubMarkerEnd);
   const shape = (() => {
     if (starts.length === 0 && ends.length === 0) return "none";
     if (starts.length > 1) return "multiple_starts";
@@ -21620,7 +20222,7 @@ async function hooksArmed(tools) {
   const capable = tools.filter((t) => t.hooks && t.hooksFile);
   if (capable.length === 0) return void 0;
   for (const tool of capable) {
-    const read = await readHostFile(join57(agentHome(), ...(tool.hooksFile ?? "").split("/")));
+    const read = await readHostFile(join42(agentHome(), ...(tool.hooksFile ?? "").split("/")));
     const raw = read === null || read === "odd" ? "" : read;
     if (hooksFor([tool]).some((spec) => raw.includes(spec.signature))) return "on";
   }
@@ -21639,7 +20241,7 @@ async function resolveMode(opts) {
     return { kind: "human", chosen: true };
   }
   if (!isInteractive() || isJsonMode()) return { kind: "agent", chosen: false };
-  const { mode } = await prompts6({
+  const { mode } = await prompts2({
     type: "select",
     name: "mode",
     message: "How would you like to set this up?",
@@ -21659,7 +20261,7 @@ async function detectTools() {
   const home = agentHome();
   const found = [];
   for (const tool of TOOLS) {
-    if (await exists3(join57(home, tool.dir))) found.push(tool);
+    if (await exists(join42(home, tool.dir))) found.push(tool);
   }
   return found;
 }
@@ -21694,9 +20296,9 @@ function hooksAddedUnasked(opts, recorded, missingBefore) {
 }
 async function keptWhereAndHowLong() {
   const dir = conversationArchiveDir();
-  const home = homedir8();
+  const home = homedir6();
   return {
-    where: dir.startsWith(`${home}${sep9}`) ? `~${dir.slice(home.length)}` : dir,
+    where: dir.startsWith(`${home}${sep6}`) ? `~${dir.slice(home.length)}` : dir,
     days: await conversationRetentionDays()
   };
 }
@@ -21771,7 +20373,7 @@ async function askHuman(detected, opts) {
   printHuman(c.bold("\nmemgineering \u2014 setup\n"));
   printHuman(c.gray("  Found: ") + detected.map((t) => t.label).join(", "));
   printHuman("");
-  const answers = await prompts6([
+  const answers = await prompts2([
     {
       type: "multiselect",
       name: "tools",
@@ -21869,7 +20471,7 @@ ${block}
   if (existing === null) {
     if (!dryRun) {
       if (write2 === void 0) {
-        await mkdir31(dirname23(filePath), { recursive: true });
+        await mkdir18(dirname16(filePath), { recursive: true });
         await writeThenRename(filePath, `${block}
 `);
       } else {
@@ -21909,18 +20511,18 @@ ${block}
   return { outcome: "injected", before: null, after: fingerprint(block), ...leadOf() };
 }
 function fingerprint(text) {
-  return createHash18("sha256").update(text).digest("hex").slice(0, 16);
+  return createHash14("sha256").update(text).digest("hex").slice(0, 16);
 }
 function looksLikeOurGuide(text) {
   return text.includes("memgineering recall") && text.includes("memgineering remember");
 }
 async function readHostFile(path) {
-  const info = await lstat14(path).catch(() => null);
+  const info = await lstat12(path).catch(() => null);
   if (info === null) return null;
-  const target = info.isSymbolicLink() ? await stat22(path).catch(() => null) : info;
+  const target = info.isSymbolicLink() ? await stat14(path).catch(() => null) : info;
   if (target === null) return null;
   if (!target.isFile()) return "odd";
-  return readFile51(path, "utf8").catch(() => null);
+  return readFile37(path, "utf8").catch(() => null);
 }
 async function writeIfDifferent(filePath, content, dryRun) {
   const existing = await readHostFile(filePath);
@@ -21928,7 +20530,7 @@ async function writeIfDifferent(filePath, content, dryRun) {
   const after = fingerprint(content);
   if (existing === content) return { outcome: "unchanged", before: existing, after };
   if (!dryRun) {
-    await mkdir31(dirname23(filePath), { recursive: true });
+    await mkdir18(dirname16(filePath), { recursive: true });
     await writeThenRename(filePath, content);
   }
   return { outcome: existing === null ? "injected" : "updated", before: existing, after };
@@ -21950,7 +20552,7 @@ async function refreshOwnHookCommands() {
   for (const tool of TOOLS.filter(
     (t) => t.hooks && t.hooksFile && DEFAULT_HOOK_TOOLS.includes(t.id)
   )) {
-    const path = join57(agentHome(), ...(tool.hooksFile ?? "").split("/"));
+    const path = join42(agentHome(), ...(tool.hooksFile ?? "").split("/"));
     const outcome = await refreshHookFile(path, moves);
     if (outcome === "changed") changed2.push(path);
     else if (outcome === "symlink" || outcome === "refused") skipped.push({ path, why: outcome });
@@ -21980,7 +20582,7 @@ function hooksFor(tools) {
   );
 }
 async function installHook(spec, tool, dryRun) {
-  const settingsPath2 = join57(agentHome(), ...(tool.hooksFile ?? "").split("/"));
+  const settingsPath2 = join42(agentHome(), ...(tool.hooksFile ?? "").split("/"));
   const raw = await readHostFile(settingsPath2);
   if (raw === "odd") return "refused";
   let settings = {};
@@ -22017,7 +20619,7 @@ async function installHook(spec, tool, dryRun) {
   }
   const next = { ...settings, hooks: { ...hooks, [spec.event]: existingGroups } };
   if (!dryRun) {
-    await mkdir31(dirname23(settingsPath2), { recursive: true });
+    await mkdir18(dirname16(settingsPath2), { recursive: true });
     await writeThenRename(settingsPath2, `${JSON.stringify(next, null, 2)}
 `);
   }
@@ -22034,7 +20636,7 @@ function hookGroupIndex(groups, spec) {
 async function hooksNotInstalled(tools) {
   const missing = /* @__PURE__ */ new Set();
   for (const tool of tools.filter((t) => t.hooks && t.hooksFile)) {
-    const read = await readHostFile(join57(agentHome(), ...(tool.hooksFile ?? "").split("/")));
+    const read = await readHostFile(join42(agentHome(), ...(tool.hooksFile ?? "").split("/")));
     if (read === "odd") continue;
     const raw = read;
     let settings = {};
@@ -22055,7 +20657,7 @@ async function hooksNotInstalled(tools) {
   return missing;
 }
 async function removeHook(spec, tool, dryRun) {
-  const settingsPath2 = join57(agentHome(), ...(tool.hooksFile ?? "").split("/"));
+  const settingsPath2 = join42(agentHome(), ...(tool.hooksFile ?? "").split("/"));
   const raw = await readHostFile(settingsPath2);
   if (raw === "odd") return "refused";
   if (raw === null) return "unchanged";
@@ -22081,7 +20683,7 @@ async function removeHook(spec, tool, dryRun) {
   return "removed";
 }
 async function loadAsset(relPath) {
-  const raw = await readFile51(join57(await assetRoot(), relPath), "utf8");
+  const raw = await readFile37(join42(await assetRoot(), relPath), "utf8");
   if (relPath === BRAND.hubFileName && raw.startsWith("---")) {
     const end = raw.indexOf("\n---", 4);
     if (end !== -1) return raw.slice(end + 4).trimStart();
@@ -22089,14 +20691,14 @@ async function loadAsset(relPath) {
   return raw;
 }
 async function assetRoot() {
-  const here = dirname23(fileURLToPath5(import.meta.url));
-  const bundled = join57(here, "..", "assets");
-  if (await exists3(join57(bundled, BRAND.hubFileName))) return bundled;
+  const here = dirname16(fileURLToPath5(import.meta.url));
+  const bundled = join42(here, "..", "assets");
+  if (await exists(join42(bundled, BRAND.hubFileName))) return bundled;
   let dir = here;
   for (; ; ) {
-    const candidate = join57(dir, "packages", "skills");
-    if (await exists3(join57(candidate, BRAND.hubFileName))) return candidate;
-    const parent = dirname23(dir);
+    const candidate = join42(dir, "packages", "skills");
+    if (await exists(join42(candidate, BRAND.hubFileName))) return candidate;
+    const parent = dirname16(dir);
     if (parent === dir) break;
     dir = parent;
   }
@@ -22106,9 +20708,9 @@ async function assetRoot() {
     isCarriedCopy() ? "Reinstall the plugin in this tool, then start a new session." : "Reinstall with `npm i -g memgineering`. If you are running from a checkout, build first: `pnpm -F memgineering build`."
   );
 }
-async function exists3(path) {
+async function exists(path) {
   try {
-    await access5(path);
+    await access3(path);
     return true;
   } catch {
     return false;
@@ -22329,6 +20931,1424 @@ For a guide: put ${BRAND.hubMarkerStart} and ${BRAND.hubMarkerEnd} back around t
       ],
       PreToolUse: ["memgineering guard || true"]
     };
+  }
+});
+
+// src/commands/guidance-other.ts
+var guidance_other_exports = {};
+__export(guidance_other_exports, {
+  REFRESH_OTHER_COMMAND: () => REFRESH_OTHER_COMMAND,
+  STORED_CODES: () => STORED_CODES,
+  backgroundLook: () => backgroundLook,
+  behindSentence: () => behindSentence,
+  classifyOtherTools: () => classifyOtherTools,
+  forgetCommand: () => forgetCommand,
+  leftSentence: () => leftSentence,
+  lookAtOtherTools: () => lookAtOtherTools,
+  noOtherNamed: () => noOtherNamed,
+  notLookedSentence: () => notLookedSentence,
+  otherEffectLines: () => otherEffectLines,
+  otherFingerprint: () => otherFingerprint,
+  otherKinds: () => otherKinds,
+  otherNamedFrom: () => otherNamedFrom,
+  otherNotLooked: () => otherNotLooked,
+  otherSentences: () => otherSentences,
+  otherToolsRecorded: () => otherToolsRecorded,
+  otherWaitingEntries: () => otherWaitingEntries,
+  printable: () => printable,
+  recordOtherRun: () => recordOtherRun
+});
+import semver4 from "semver";
+function otherNotLooked(recorded, store) {
+  return recorded.filter((t) => matching(store?.others, t) === void 0);
+}
+function otherNamedFrom(recorded, store) {
+  const out = noOtherNamed();
+  for (const tool of recorded) {
+    const entry2 = matching(store?.others, tool);
+    if (entry2 === void 0) out.notLooked.push(ref(tool));
+    else if (entry2.state === "behind") out.behind.push(ref(tool));
+    else if (entry2.state === "left") out.left.push({ ...ref(tool), code: entry2.code ?? "" });
+    const fx = store?.otherEffects?.find(
+      (e) => e.name === tool.name && e.fp === otherFingerprint(tool) && e.release === VERSION
+    );
+    if (fx !== void 0 && (entry2?.state === "behind" || entry2?.state === "left") && fx.files.length > 0) {
+      out.effects.push({ name: tool.name, state: entry2.state, files: fx.files, edited: fx.edited });
+    }
+  }
+  out.named = out.behind.length + out.left.length + out.notLooked.length > 0;
+  return out;
+}
+function classifyOtherTools(results, tools, mode) {
+  const entries = [];
+  const effects = [];
+  for (const tool of tools) {
+    const mine = results.filter((r) => r.other_tool === true && r.tool === tool.name);
+    if (mine.length === 0) continue;
+    let code;
+    let unrecordable = false;
+    for (const r of mine) {
+      if (r.problem !== void 0) {
+        const c2 = r.problem.code === "other_tool_markers_present" ? "other_tool_block_not_found" : r.problem.code;
+        if (isStoredCode(c2)) code ??= c2;
+        else unrecordable = true;
+      } else if (r.result === "refused" || r.notPlain === true) {
+        unrecordable = true;
+      }
+    }
+    const written = mine.filter((r) => r.result === "injected" || r.result === "updated");
+    const base2 = { name: tool.name, fp: otherFingerprint(tool), release: VERSION };
+    if (code !== void 0) entries.push({ ...base2, state: "left", code });
+    else if (unrecordable) continue;
+    else
+      entries.push({
+        ...base2,
+        state: mode === "look" && written.length > 0 ? "behind" : "current"
+      });
+    effects.push({
+      ...base2,
+      files: mode === "look" ? written.map((r) => r.what) : [],
+      edited: mode === "look" ? written.filter((r) => r.edited === true).map((r) => r.what) : []
+    });
+  }
+  return { entries, effects };
+}
+async function lookAtOtherTools() {
+  const cfg = await loadConfig();
+  const tools = toolsOf(await readOtherTools()) ?? [];
+  if (tools.length === 0) return null;
+  const choice = {
+    tools: [],
+    autoUpdate: cfg.system.autoUpdate ?? "on",
+    errorTelemetry: "undecided",
+    hook: false
+  };
+  return classifyOtherTools(await applySetup(choice, true, "look"), tools, "look");
+}
+async function otherToolsRecorded() {
+  return (toolsOf(await readOtherTools()) ?? []).length > 0;
+}
+async function backgroundLook(opts = {}) {
+  const cfg = await loadConfig();
+  const record = await readOtherTools();
+  if (record.state === "unusable") return "record-unusable";
+  if (record.tools.length === 0) return "skipped";
+  const stamp = cfg.system.guidanceVersion;
+  if (stamp !== void 0 && semver4.valid(stamp) !== null && semver4.lt(VERSION, stamp)) {
+    return "skipped";
+  }
+  const done = await withToolFilesLock(async (held) => {
+    if (!await writeOtherFields({ otherLookDay: dayOf() }, 1e3)) return "not-started";
+    await opts.afterStarted?.();
+    const look = await lookAtOtherTools();
+    if (look === null) return "skipped";
+    await opts.afterLook?.();
+    if (!await held.stillMine()) return "lock-lost";
+    const ok = await writeOtherFields({ others: look.entries, otherEffects: look.effects }, 3e3);
+    return ok ? "looked" : "not-recorded";
+  }, 0);
+  return done ?? "busy";
+}
+async function recordOtherRun(results, held) {
+  const record = await readOtherTools();
+  if (record.state === "unusable") return true;
+  const tools = record.tools;
+  if (tools.length === 0) {
+    const was = await readStore();
+    if (was?.others === void 0 && was?.otherEffects === void 0 && was?.otherLookDay === void 0) {
+      return true;
+    }
+    return writeOtherFields({ others: null, otherEffects: null, otherLookDay: null }, 3e3, held);
+  }
+  const run4 = classifyOtherTools(results, tools, "write");
+  return writeOtherFields({ others: run4.entries, otherEffects: run4.effects }, 3e3, held);
+}
+function printable(text, max = 64) {
+  const flat2 = text.replace(NOT_ON_ONE_LINE2, " ").replace(/`/g, "'").replace(/\s+/g, " ").trim();
+  const chars = [...flat2];
+  if (chars.length <= max) return flat2;
+  const budget = Math.max(2, max - 1);
+  const head = Math.max(1, Math.floor(budget * 0.4));
+  return `${chars.slice(0, head).join("")}\u2026${chars.slice(chars.length - (budget - head)).join("")}`;
+}
+function namesOf(refs, cap) {
+  const shown = refs.slice(0, cap).map(nameOf2);
+  const more = refs.length - shown.length;
+  if (more > 0) return `${shown.join(", ")} and ${more} more`;
+  return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1] ?? ""}` : shown[0] ?? "";
+}
+function behindSentence(refs, cap = 20) {
+  const many = refs.length > 1;
+  return `${namesOf(refs, cap)} (not on setup's list) ${many ? "are" : "is"} from an older release: a session start never updates ${many ? "them" : "it"}, \`${REFRESH_OTHER_COMMAND}\` does and touches nothing on setup's list.`;
+}
+function notLookedSentence(refs, cap = 20, withPaths = false) {
+  const where = withPaths ? ` (${refs.slice(0, cap).map((r) => `${nameOf2(r)}: ${printable(r.file, 80)}`).join("; ")})` : "";
+  return `No look at this release is recorded for ${namesOf(refs, cap)} (not on setup's list)${where}: \`${REFRESH_OTHER_COMMAND}\` looks, and brings ${refs.length === 1 ? "it" : "them"} up to date or says why it cannot. If that command does not come back, a file it reads cannot be read: make it a plain readable file again, or stop managing the tool with ${forgetPhrase(refs)} as the last step.`;
+}
+function leftSentence(r) {
+  const name = nameOf2(r);
+  const forget = forgetOf(r.name);
+  if (!isStoredCode(r.code)) {
+    return `${name} (not on setup's list) is left as it is: a newer memgineering recorded something about it that this one cannot name. \`${REFRESH_OTHER_COMMAND}\` looks again and says what it finds; ${forget} stops managing it as the last step.`;
+  }
+  return `${name} (not on setup's list): ${REASON[r.code](r)} Setup leaves it as it is. ${FIX[r.code]}, then run \`${REFRESH_OTHER_COMMAND}\` to look again; ${forget} stops managing it as the last step.`;
+}
+function otherSentences(named2, cap) {
+  const out = [];
+  const names = cap ?? 20;
+  if (named2.behind.length > 0) out.push(behindSentence(named2.behind, names));
+  if (named2.notLooked.length > 0) out.push(notLookedSentence(named2.notLooked, names, cap === null));
+  const leftShown = cap === null ? named2.left : named2.left.slice(0, 1);
+  for (const l of leftShown) out.push(leftSentence(l));
+  if (cap !== null && named2.left.length > leftShown.length) {
+    out.push(
+      `${named2.left.length - leftShown.length} more tool(s) not on setup's list are left as they are: \`memgineering setup-state\` lists them.`
+    );
+  }
+  return out;
+}
+function otherKinds(named2) {
+  const kinds = [];
+  if (named2.behind.length > 0) {
+    kinds.push(`a tool not on setup's list (${namesOf(named2.behind, 3)}) from an older release`);
+  }
+  if (named2.left.length > 0) {
+    kinds.push(`a tool not on setup's list (${namesOf(named2.left, 3)}) that setup leaves as it is`);
+  }
+  if (named2.notLooked.length > 0) {
+    kinds.push(
+      `a tool not on setup's list (${namesOf(named2.notLooked, 3)}) that has not been looked at`
+    );
+  }
+  return kinds;
+}
+function otherWaitingEntries(named2) {
+  return [
+    ...named2.behind.map((r) => `guide and sub-skill text from an older release (${nameOf2(r)})`),
+    ...named2.left.map(
+      (r) => `a tool not on setup's list that setup leaves as it is (${nameOf2(r)}: ${r.code})`
+    ),
+    ...named2.notLooked.map(
+      (r) => `a tool not on setup's list that has not been looked at (${nameOf2(r)})`
+    )
+  ];
+}
+function leftReason(r) {
+  return isStoredCode(r.code) ? REASON[r.code](r) : "a newer memgineering recorded something about it that this one cannot name.";
+}
+function lostClause(edited) {
+  return edited.length > 0 ? `, replacing ${edited.length} file(s) that differ from what setup last wrote: ${edited.join(", ")} \u2014 what the person typed in them is lost` : "";
+}
+function otherEffectLines(named2, only, dryRun) {
+  const lines2 = [];
+  const lead = only ? "It" : "It also";
+  const live = ` \`${dryRun}\` shows what it would change as it is now.`;
+  if (named2.notLooked.length > 0) {
+    lines2.push(
+      `${lead} refreshes ${namesOf(named2.notLooked, 20)}, which ${named2.notLooked.length === 1 ? "has" : "have"} not been looked at, so what it changes there is not known yet.`
+    );
+  }
+  for (const l of named2.left) {
+    const fx = named2.effects.find((e) => e.name === l.name && e.state === "left");
+    const reason2 = leftReason(l).replace(/\.$/, "");
+    lines2.push(
+      `${lead} leaves ${nameOf2(l)} as it is where it cannot rewrite it: ${reason2}` + (fx === void 0 ? "." : `; it rewrites the other ${fx.files.length} file(s) of it, as last looked at${lostClause(editedOf(fx))}.${live}`)
+    );
+  }
+  const behind = named2.effects.filter((e) => e.state === "behind");
+  if (behind.length > 0) {
+    const files2 = behind.reduce((n, e) => n + e.files.length, 0);
+    lines2.push(
+      `${lead} brings ${namesOf(
+        behind.map((e) => ({ name: e.name, file: "", skillsDir: "" })),
+        20
+      )} up to date, as last looked at (${files2} file(s))${lostClause(behind.flatMap(editedOf))}.${live}`
+    );
+  }
+  if (only) {
+    lines2.push(
+      "It touches no tool on setup's list and no hook, starts no sign-in, and keeps every answer recorded here."
+    );
+  }
+  return lines2;
+}
+var REFRESH_OTHER_COMMAND, forgetCommand, GENERIC_FORGET, otherFingerprint, STORED_CODES, isStoredCode, noOtherNamed, ref, matching, NOT_ON_ONE_LINE2, nameOf2, forgetOf, forgetPhrase, REASON, FIX, editedOf;
+var init_guidance_other = __esm({
+  "src/commands/guidance-other.ts"() {
+    "use strict";
+    init_config();
+    init_other_tools_record();
+    init_guidance_store();
+    init_hook_refresh();
+    init_shell_quote();
+    init_version();
+    init_setup();
+    REFRESH_OTHER_COMMAND = "memgineering setup --agent --no-login --refresh-other-tools";
+    forgetCommand = (name) => printedCommand(["memgineering", "setup", "--agent", "--no-login", "--forget-other-tool", name]);
+    GENERIC_FORGET = "`memgineering setup --agent --no-login --forget-other-tool <name>` with the name of the tool";
+    otherFingerprint = (tool) => fingerprint(`${tool.name}
+${tool.file}
+${tool.skillsDir}`);
+    STORED_CODES = [
+      "other_tool_file_missing",
+      "other_tool_file_not_regular",
+      "other_tool_file_hard_linked",
+      "other_tool_file_link",
+      "other_tool_file_not_text",
+      "other_tool_file_not_instruction_name",
+      "other_tool_file_not_instruction_text",
+      "other_tool_file_not_writable",
+      "other_tool_file_foreign_owner",
+      "other_tool_file_unreadable",
+      "other_tool_skill_not_regular",
+      "other_tool_place_changed",
+      "other_tool_block_not_found",
+      "other_tool_skill_not_ours"
+    ];
+    isStoredCode = (code) => STORED_CODES.includes(code);
+    noOtherNamed = () => ({
+      behind: [],
+      left: [],
+      notLooked: [],
+      effects: [],
+      named: false
+    });
+    ref = (t) => ({ name: t.name, file: t.file, skillsDir: t.skillsDir });
+    matching = (entries, tool) => {
+      const fp = otherFingerprint(tool);
+      return entries?.find((e) => e.name === tool.name && e.fp === fp && e.release === VERSION);
+    };
+    NOT_ON_ONE_LINE2 = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu;
+    nameOf2 = (r) => printable(r.name, 32);
+    forgetOf = (name) => {
+      const cmd = forgetCommand(name);
+      return cmd === null ? GENERIC_FORGET : codeSpan(cmd);
+    };
+    forgetPhrase = (refs) => refs.length === 1 && refs[0] !== void 0 ? forgetOf(refs[0].name) : GENERIC_FORGET;
+    REASON = {
+      other_tool_file_missing: (r) => `its guide file ${printable(r.file, 80)} is gone.`,
+      other_tool_file_not_regular: (r) => `${printable(r.file, 80)} is not a regular file any more.`,
+      other_tool_file_hard_linked: (r) => `${printable(r.file, 80)} now has more than one name on disk.`,
+      other_tool_file_link: (r) => `${printable(r.file, 80)} is a link now, and setup does not rewrite through a link.`,
+      other_tool_file_not_text: (r) => `${printable(r.file, 80)} is no longer text that can be rewritten safely.`,
+      other_tool_file_not_instruction_name: (r) => `${printable(r.file, 80)} is not named like an instruction file (Markdown or plain text), and the guide would break a shell start-up or configuration file.`,
+      other_tool_file_not_instruction_text: (r) => `${printable(r.file, 80)} holds a program or data (a script, JSON or XML), not instruction text, and the guide would break it.`,
+      other_tool_file_not_writable: (r) => `${printable(r.file, 80)} can no longer be written by this user.`,
+      other_tool_file_foreign_owner: (r) => `${printable(r.file, 80)} now belongs to another user.`,
+      other_tool_file_unreadable: (r) => `${printable(r.file, 80)} cannot be read.`,
+      other_tool_skill_not_regular: (r) => `a sub-skill file in ${printable(r.skillsDir, 80)} is not a regular file.`,
+      other_tool_place_changed: (r) => `its folders (${printable(r.file, 60)}, ${printable(r.skillsDir, 60)}) lead somewhere else than when it was added.`,
+      other_tool_block_not_found: (r) => `${printable(r.file, 80)} has guide start or end lines, but the block setup wrote is not among them as it wrote it (it was edited, or taken out).`,
+      other_tool_skill_not_ours: (r) => `a sub-skill file in ${printable(r.skillsDir, 80)} was there before setup and setup has no record of writing it.`
+    };
+    FIX = {
+      other_tool_file_missing: "Put the file back as it was",
+      other_tool_file_not_regular: "Put a regular file back as it was",
+      other_tool_file_hard_linked: "Make it a single file again",
+      other_tool_file_link: "Put the file itself back",
+      other_tool_file_not_text: "Put the text file back as it was",
+      other_tool_file_not_instruction_name: "Name the tool's own instruction file instead (the text it reads at the start of a session, usually Markdown) by adding the tool again, or leave it as it is",
+      other_tool_file_not_instruction_text: "Name the tool's own instruction file instead (the text it reads at the start of a session, usually Markdown) by adding the tool again, or leave it as it is",
+      other_tool_file_not_writable: "Make it writable for this user",
+      other_tool_file_foreign_owner: "Make it this user\u2019s again",
+      other_tool_file_unreadable: "Make it readable for this user",
+      other_tool_skill_not_regular: "Move the entry away",
+      other_tool_place_changed: "Put the folders back where they were",
+      other_tool_block_not_found: "Put the block back as it was, or take the guide lines out of the file",
+      other_tool_skill_not_ours: "Move that file away"
+    };
+    editedOf = (e) => e.edited.map((what) => `${what} (${printable(e.name, 32)})`);
+  }
+});
+
+// src/commands/guidance-upkeep.ts
+var guidance_upkeep_exports = {};
+__export(guidance_upkeep_exports, {
+  WORKER_LIMIT_MS: () => WORKER_LIMIT_MS,
+  checkGuidance: () => checkGuidance,
+  guidanceFromStore: () => guidanceFromStore,
+  guidanceMayBeStale: () => guidanceMayBeStale,
+  holdingAndFound: () => holdingAndFound,
+  liveGuidance: () => liveGuidance,
+  markSaid: () => markSaid,
+  needsWorker: () => needsWorker,
+  planGuidance: () => planGuidance,
+  readStore: () => readStore,
+  replaceKeepingMode: () => replaceKeepingMode,
+  stampOnlyLine: () => stampOnlyLine,
+  stampStaysForOtherTools: () => stampStaysForOtherTools,
+  startMayRefresh: () => startMayRefresh,
+  startWorkerFromHook: () => startWorkerFromHook
+});
+import { chmod as chmod3, lstat as lstat13, mkdir as mkdir19, readFile as readFile38, rename as rename6, rm as rm13, writeFile as writeFile14 } from "fs/promises";
+import { dirname as dirname17, join as join43, relative as relative4, sep as sep7 } from "path";
+import semver5 from "semver";
+async function inspect(path) {
+  const home = agentHome();
+  const parts2 = relative4(home, path).split(sep7);
+  let at2 = home;
+  for (let i = 0; i < parts2.length; i += 1) {
+    at2 = join43(at2, parts2[i] ?? "");
+    const info = await lstat13(at2).catch(() => null);
+    if (info === null) return "gone";
+    if (info.isSymbolicLink()) return "link";
+    if (i < parts2.length - 1) {
+      if (!info.isDirectory()) return "odd";
+      continue;
+    }
+    if (!info.isFile()) return "odd";
+    if (info.nlink > 1 || (info.mode & 128) === 0) return "locked";
+  }
+  return "ok";
+}
+async function judge(item) {
+  const standing = await inspect(item.path);
+  if (standing === "link") return "link";
+  if (standing === "odd") return "odd";
+  if (standing === "gone") {
+    if (item.kind !== "new-skill") return "gone";
+    const folder = await inspect(dirname17(dirname17(item.path)));
+    return folder === "link" ? "link" : folder === "gone" ? "gone" : "write";
+  }
+  const text = await readFile38(item.path, "utf8").catch(() => null);
+  if (text === null) return "odd";
+  let ours;
+  if (item.kind === "guide") {
+    if (markerFindings(text).shape !== "ok") return "markers";
+    const start = text.indexOf(BRAND.hubMarkerStart);
+    const was = text.slice(start, text.indexOf(BRAND.hubMarkerEnd) + BRAND.hubMarkerEnd.length);
+    if (was === item.desired) return "current";
+    const fp = fingerprint(was);
+    ours = bearsOurText(fp, item.recorded, item.worker);
+    item.bears = fp === item.worker ? "worker" : "recorded";
+  } else {
+    if (text === item.desired) return "current";
+    const fp = fingerprint(text);
+    ours = bearsOurText(fp, item.recorded, item.worker);
+    item.bears = fp === item.worker ? "worker" : "recorded";
+  }
+  if (!ours) return "differs";
+  return standing === "locked" ? "unwritable" : "write";
+}
+async function planGuidance(cfg, store, settledFallback) {
+  const installed2 = cfg.system.installed;
+  const {
+    holding: tools,
+    history,
+    withPlugin
+  } = await partitionTools(toolsInRecord(installed2), cfg);
+  const hookAnswer = cfg.system.hook ?? await hooksArmedSafely(tools);
+  const hub = await loadAsset(BRAND.hubFileName);
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  const left = emptyLeft();
+  const plan = {
+    tools,
+    history,
+    withPlugin,
+    hookAnswer,
+    write: [],
+    left,
+    covered: [],
+    current: 0
+  };
+  left.untrusted = stamp === null;
+  left.autoUpdateOff = cfg.system.autoUpdate === "off";
+  const note2 = (item, verdict) => {
+    plan.covered.push(item.path);
+    if (verdict === "write") plan.write.push(item);
+    else if (verdict === "differs") left.differs.push(item.key);
+    else if (verdict === "markers") left.markers.push(item.key);
+    else if (verdict === "link") left.links.push(item.key);
+    else if (verdict === "odd") left.odd.push(item.key);
+    else if (verdict === "unwritable") left.unwritable.push(item.key);
+    else if (verdict === "current") plan.current += 1;
+  };
+  const declined = await readNotNow();
+  for (const tool of tools) {
+    const home = agentHome();
+    const worker = store?.tools[tool.id]?.written ?? {};
+    const guideRecorded = installed2[tool.hubFile];
+    if (guideRecorded !== void 0) {
+      const body = `${hub}${tailFor(tool, hookAnswer === "on")}`.trimEnd();
+      const item = {
+        key: tool.hubFile,
+        path: join43(home, ...tool.hubFile.split("/")),
+        tool,
+        kind: "guide",
+        desired: `${BRAND.hubMarkerStart}
+${body}
+${BRAND.hubMarkerEnd}`,
+        recorded: guideRecorded,
+        ...worker[tool.hubFile] === void 0 ? {} : { worker: worker[tool.hubFile] }
+      };
+      note2(item, await judge(item));
+    }
+    let holdsOurs = false;
+    const unrecorded = [];
+    for (const skill of BRAND.subSkills) {
+      const key2 = [tool.skillsDir, skill, "SKILL.md"].join("/");
+      const recorded = installed2[key2];
+      if (recorded === void 0) {
+        unrecorded.push(skill);
+        continue;
+      }
+      const item = {
+        key: key2,
+        path: join43(home, ...key2.split("/")),
+        tool,
+        kind: "skill",
+        desired: await loadAsset(join43(skill, "SKILL.md")),
+        recorded,
+        ...worker[key2] === void 0 ? {} : { worker: worker[key2] }
+      };
+      const verdict = await judge(item);
+      if (verdict === "write" || verdict === "current" || verdict === "unwritable") {
+        holdsOurs = true;
+      }
+      note2(item, verdict);
+    }
+    if (holdsOurs) {
+      for (const skill of unrecorded) {
+        const key2 = [tool.skillsDir, skill, "SKILL.md"].join("/");
+        const item = {
+          key: key2,
+          path: join43(home, ...key2.split("/")),
+          tool,
+          kind: "new-skill",
+          desired: await loadAsset(join43(skill, "SKILL.md")),
+          ...worker[key2] === void 0 ? {} : { worker: worker[key2] }
+        };
+        note2(item, await judge(item));
+      }
+    }
+    if (hookAnswer === "on" && tool.hooks && tool.hooksFile !== void 0 && !declined) {
+      const settled = asRelease(store?.tools[tool.id]?.hooks) ?? asRelease(settledFallback) ?? stamp;
+      const specs = settled === null ? [] : hookSpecsFor(tool).filter((s) => semver5.gt(s.since, settled));
+      if (specs.length > 0 && await inspect(join43(home, tool.dir)) !== "link") {
+        const hooksPath = join43(home, ...tool.hooksFile.split("/"));
+        const standing = await inspect(hooksPath);
+        if (standing === "link" || standing === "odd") {
+          left.hookFiles.push(tool.hooksFile);
+        } else if (standing === "gone") {
+          for (const s of specs) left.hookQuestion.push(`${s.what} (${tool.label})`);
+        } else {
+          const raw = await readFile38(hooksPath, "utf8").catch(() => null);
+          let readable = false;
+          try {
+            const parsed = raw === null ? null : JSON.parse(raw);
+            readable = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+          } catch {
+            readable = false;
+          }
+          if (!readable) left.hookFiles.push(tool.hooksFile);
+          else {
+            const missing = await hooksNotInstalled([tool]);
+            for (const s of specs) {
+              if (missing.has(`${s.what} (${tool.label})`)) {
+                left.hookQuestion.push(`${s.what} (${tool.label})`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  left.autoUpdateOff = left.autoUpdateOff && plan.write.length > 0;
+  return plan;
+}
+async function hooksArmedSafely(tools) {
+  const plain2 = [];
+  for (const tool of tools) {
+    if (tool.hooksFile === void 0) continue;
+    const s = await inspect(join43(agentHome(), ...tool.hooksFile.split("/")));
+    if (s === "ok" || s === "locked" || s === "gone") plain2.push(tool);
+  }
+  return hooksArmed(plain2);
+}
+async function replaceKeepingMode(path, text, mode, beforeRename) {
+  await clearStaleTemps(path);
+  const tmp = `${path}.${process.pid}.tmp`;
+  try {
+    await writeFile14(tmp, text, { encoding: "utf8", mode });
+    await chmod3(tmp, mode);
+    await beforeRename?.(tmp);
+    await rename6(tmp, path);
+  } catch (err) {
+    await rm13(tmp, { force: true });
+    throw err;
+  }
+}
+async function writeOne(item) {
+  if (await judge(item) !== "write") return false;
+  const info = await lstat13(item.path).catch(() => null);
+  if (info === null) {
+    await mkdir19(dirname17(item.path), { recursive: true });
+    await clearStaleTemps(item.path);
+    await writeThenRename(item.path, item.desired);
+    return true;
+  }
+  const mode = info.mode & 4095;
+  if (item.kind === "guide") {
+    const text = await readFile38(item.path, "utf8");
+    const start = text.indexOf(BRAND.hubMarkerStart);
+    const end = text.indexOf(BRAND.hubMarkerEnd) + BRAND.hubMarkerEnd.length;
+    await replaceKeepingMode(
+      item.path,
+      text.slice(0, start) + item.desired + text.slice(end),
+      mode
+    );
+  } else {
+    await replaceKeepingMode(item.path, item.desired, mode);
+  }
+  return true;
+}
+function guidanceMayBeStale(cfg) {
+  if (!isSetUp(cfg)) return false;
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  if (stamp === null) return true;
+  return semver5.gt(VERSION, stamp);
+}
+async function checkGuidance(opts) {
+  if (isCarriedCopy()) return null;
+  const cfg = await loadConfig();
+  if (!isSetUp(cfg)) return null;
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  if (stamp !== null && semver5.lt(VERSION, stamp)) return null;
+  const run4 = async () => {
+    const configMtime = await configMtimeNow();
+    const computer = await computerId();
+    const before = await storeOfThisMachine();
+    const plan = await planGuidance(
+      cfg,
+      before,
+      opts.setupRun === void 0 ? void 0 : opts.setupRun.stampBefore ?? null
+    );
+    if (plan.tools.length === 0 && plan.history.length === 0 && (toolsOf(await readOtherTools()) ?? []).length === 0) {
+      return null;
+    }
+    const fallback = opts.setupRun === void 0 ? stamp ?? "0.0.0" : opts.setupRun.stampBefore ?? "0.0.0";
+    const release = (id) => asRelease(before?.tools[id]?.text) ?? asRelease(fallback) ?? "0.0.0";
+    const gateOk = (item) => semver5.gt(VERSION, release(item.tool.id)) || item.bears === "recorded" && Object.keys(before?.tools[item.tool.id]?.written ?? {}).length > 0;
+    const mayWrite = opts.refresh && startMayRefresh(cfg);
+    let wrote = 0;
+    const failed2 = [];
+    const wroteTools = /* @__PURE__ */ new Set();
+    const written = {};
+    if (mayWrite) {
+      for (const path of plan.covered) await clearStaleTemps(path);
+      for (const item of plan.write) {
+        if (!gateOk(item)) continue;
+        let did = false;
+        try {
+          did = await writeOne(item);
+        } catch {
+          failed2.push(item.key);
+          continue;
+        }
+        if (!did) continue;
+        wrote += 1;
+        wroteTools.add(item.tool.id);
+        (written[item.tool.id] ??= {})[item.key] = fingerprint(item.desired);
+        await opts.afterFile?.(wrote);
+      }
+    }
+    const after = wrote > 0 ? await planGuidance(
+      cfg,
+      before,
+      opts.setupRun === void 0 ? void 0 : opts.setupRun.stampBefore ?? null
+    ) : plan;
+    const left = after.left;
+    const carried = (before?.left.failed ?? []).filter((key2) => {
+      const stillWaits = after.write.some((item) => item.key === key2);
+      if (opts.setupRun === void 0) return stillWaits;
+      const covered2 = opts.setupRun.toolIds.some((id) => {
+        const tool = TOOLS.find((t) => t.id === id);
+        return tool !== void 0 && key2.startsWith(`${tool.dir}/`);
+      });
+      return covered2 ? stillWaits : true;
+    });
+    left.failed = mayWrite ? failed2 : carried;
+    if (!left.untrusted) {
+      const behindIds = [...new Set(after.write.map((item) => item.tool.id))];
+      left.behind = behindIds;
+    }
+    if (opts.setupRun !== void 0) {
+      const settledTools = opts.setupRun.toolIds.map((id) => TOOLS.find((t) => t.id === id)?.label);
+      left.hookQuestion = left.hookQuestion.filter(
+        (entry2) => !settledTools.some((label) => label !== void 0 && entry2.endsWith(`(${label})`))
+      );
+    }
+    const toolStates = {};
+    for (const tool of plan.tools) {
+      const base2 = before?.tools[tool.id];
+      const prevText = asRelease(base2?.text) ?? asRelease(fallback) ?? "0.0.0";
+      const prevHooks = asRelease(base2?.hooks) ?? asRelease(fallback) ?? "0.0.0";
+      const inSetup = opts.setupRun?.toolIds.includes(tool.id) === true;
+      toolStates[tool.id] = {
+        text: inSetup || wroteTools.has(tool.id) && !failed2.some((k) => k.startsWith(`${tool.dir}/`)) ? VERSION : prevText,
+        hooks: inSetup ? VERSION : prevHooks,
+        written: inSetup ? {} : written[tool.id] ?? {},
+        ...inSetup ? { replaceWritten: true } : {}
+      };
+    }
+    let effects = null;
+    const fixable = hasLeft(left);
+    let hooksFilesPlain = true;
+    for (const tool of plan.tools) {
+      if (tool.hooksFile === void 0) continue;
+      const at2 = await inspect(join43(agentHome(), ...tool.hooksFile.split("/")));
+      if (at2 === "link" || at2 === "odd") hooksFilesPlain = false;
+    }
+    if (fixable && hooksFilesPlain && left.odd.length === 0 && left.links.length === 0) {
+      const found = [];
+      for (const tool of plan.tools) {
+        if (await lstat13(join43(agentHome(), tool.dir)).catch(() => null) !== null)
+          found.push(tool.id);
+      }
+      if (found.length > 0) {
+        try {
+          effects = {
+            toolIds: found,
+            // In process: the tools added with `--other-tool` are never opened here, their part of the
+            // effects is what the record last held.
+            yes: await previewSetupEffects(found, void 0, "record"),
+            noHooks: await previewSetupEffects(found, "off", "record")
+          };
+        } catch {
+          effects = null;
+        }
+      }
+    }
+    await opts.assertHeld?.();
+    const stored = await writeStoreDetailed(
+      {
+        version: VERSION,
+        stamp: cfg.system.guidanceVersion ?? null,
+        computer,
+        agentHome: agentHome(),
+        ...opts.setupRun === void 0 ? { checkedDay: dayOf() } : {},
+        configMtime,
+        tools: toolStates,
+        left,
+        effects,
+        refreshed: [...wroteTools],
+        newlyRefreshed: wrote > 0,
+        told: [],
+        history: plan.history.map((t) => t.id),
+        pluginIn: plan.withPlugin.map((t) => t.id)
+      },
+      // A worker that wrote files must record their hashes: the store's lock is held only
+      // for a merge, so a short wait is cheap.
+      opts.waitMs ?? (opts.refresh ? 3e3 : 0),
+      opts.storeLockHeld === true
+    );
+    return { store: stored.store, wrote, failed: failed2, storeBusy: stored.busy };
+  };
+  if (opts.refresh && startMayRefresh(cfg)) {
+    return withToolFilesLock(run4, 0);
+  }
+  return run4();
+}
+async function needsWorker(cfg, today = dayOf()) {
+  if (isCarriedCopy()) return false;
+  if (!isSetUp(cfg)) return false;
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  if (stamp !== null && semver5.lt(VERSION, stamp)) return false;
+  const store = await trustedStore(cfg);
+  if (store?.otherLookDay !== today && otherNotLooked(toolsOf(await readOtherTools()) ?? [], store).length > 0)
+    return true;
+  const stampLower = stamp === null || semver5.gt(VERSION, stamp);
+  if (stampLower) {
+    if (store === null) return true;
+    return workerCouldChange(store, cfg) || store.checkedDay !== today || store.configMtime !== await configMtimeNow();
+  }
+  if (store === null) return false;
+  const behind = Object.values(store.tools).some((t) => semver5.lt(t.text, VERSION));
+  return workerCouldChange(store, cfg) || behind && store.checkedDay !== today;
+}
+async function holdingAndFound(cfg) {
+  return foundTools((await partitionTools(toolsInRecord(cfg.system.installed), cfg)).holding);
+}
+function recordNames(tool, store) {
+  const left = store.left;
+  const inTool = (key2) => key2.startsWith(`${tool.dir}/`);
+  return left.behind.includes(tool.id) || [
+    ...left.differs,
+    ...left.markers,
+    ...left.links,
+    ...left.unwritable,
+    ...left.odd,
+    ...left.failed
+  ].some(inTool) || tool.hooksFile !== void 0 && left.hookFiles.includes(tool.hooksFile) || left.hookQuestion.some((q2) => q2.endsWith(`(${tool.label})`));
+}
+async function stampStaysForOtherTools(cfg) {
+  const tools = await holdingAndFound(cfg);
+  if (tools.length === 0) return false;
+  const store = await storeOfThisMachine();
+  if (store === null) return true;
+  return tools.some((tool) => recordNames(tool, store));
+}
+function emptyStoreFor(cfg) {
+  return {
+    version: VERSION,
+    stamp: cfg.system.guidanceVersion ?? null,
+    computer: "",
+    agentHome: "",
+    checkedDay: null,
+    configMtime: null,
+    tools: {},
+    left: emptyLeft(),
+    effects: null,
+    refreshed: [],
+    refreshedSaid: true,
+    told: [],
+    history: [],
+    pluginIn: []
+  };
+}
+function noRefreshByItself(o) {
+  const why2 = o.untrusted ? "this computer's record of which release wrote the guidance cannot be read" : "auto-update is off";
+  return `nothing is brought up to date by itself on this computer (${why2})`;
+}
+function waitingLine(o) {
+  const done = o.refreshed.length > 0 ? ` The last check found ${o.refreshed.join(", ")} brought up to date by memgineering.` : "";
+  const only = o.other.named ? ", for the tools on setup's list only" : "";
+  const chain = !o.builtInWaits ? "; " : o.behind.length > 0 && o.yes !== null ? o.startMayRefresh ? `; the command that brings the text up to date is \`${o.yes}\` (a session start where the hook runs does it too${only}); ` : `; ${noRefreshByItself(o)}, and the command that brings the text up to date is \`${o.yes}\`; ` : o.startMayRefresh ? "; " : `; ${noRefreshByItself(o)}; `;
+  return (o.recorded === o.running ? `Agent guidance on this computer was written by ${o.running}, but some of it is still waiting.${done} ` : `Agent guidance on this computer is from ${releaseWords(o.recorded)}; this is ${o.running}.${done} `) + `Waiting for the person: ${kindsOf(o)}. \`memgineering setup-state\` says what waits and what to do` + chain + "until it is dealt with, do not call setup finished on this computer." + (o.other.named ? ` ${otherSentences(o.other, PAGE_OTHER_TOOLS).join(" ")}` : "");
+}
+function refreshedLine(o) {
+  return `The last check found the guide and sub-skills memgineering wrote in ${o.refreshed.join(", ")} brought up to date with this version (${o.running}) by memgineering itself. Text of the person's own and any file that differs from what setup wrote were left as they are. The new text applies from the next conversation.`;
+}
+function stampOnlyLine(stamp, others = []) {
+  const shown = others.slice(0, 3).map((n) => printable(n, 32));
+  const more = others.length - shown.length;
+  const names = shown.join(", ") + (more > 0 ? ` and ${more} more` : "");
+  const one = others.length === 1;
+  const alsoOthers = others.length === 0 ? "" : ` (that includes ${names}, ${one ? "a tool that is" : "tools that are"} not on setup's list, which ${one ? "has" : "have"} not been looked at: \`${REFRESH_OTHER_COMMAND}\` looks, and brings ${one ? "it" : "them"} up to date or says why it cannot)`;
+  return `Agent guidance on this computer is from ${releaseWords(stamp)}; this is ${VERSION}, and what is out of date has not been checked yet${alsoOthers}. \`memgineering setup-state\` says what waits; until it does, do not call setup finished on this computer.`;
+}
+function pluginAnswerLines(o, answer) {
+  const labels = o.pluginLabels ?? [];
+  if (labels.length === 0) return [];
+  const where = joinLabels(labels);
+  if (answer === "yes") {
+    return [
+      `In ${where} the plugin already runs a session-start, a before-edit and an end-of-conversation hook of its own. YES adds setup's end-of-conversation hook next to the plugin's; a conversation is still kept once.`
+    ];
+  }
+  if (answer === "noHooks") {
+    return [
+      `In ${where} NO HOOKS removes setup's hooks only: the plugin's own hooks stay and keep running, and they are not switched off by the answer recorded here.`
+    ];
+  }
+  return [
+    `In ${where} PUT IT OFF leaves setup's hooks and the plugin's hooks exactly as they are.`
+  ];
+}
+function hintText(o) {
+  return `The guidance in ${o.recordedLabels.join(", ")} on this computer waits (${kindsOf(o)}). ` + (o.yes === null ? o.otherCommand === null ? "There is no command to run for it: `memgineering` on its own says what to tell the person. " : "" : `Tell the person what \`${o.yes}\` does (\`memgineering\` on its own says all of it), and ask. `) + (o.otherCommand === null ? "" : `For a tool that is not on setup's list, tell the person what \`${o.otherCommand}\` does (\`memgineering\` on its own says all of it), and ask: nothing else looks at it again or brings it up to date, a session start does not. `) + (o.notNow !== null && o.noHooks !== null ? `The hook has three answers: yes (that command), no hooks (\`${o.noHooks}\`), or put it off for this release (\`${o.notNow}\`). ` : "") + "Do not call setup finished on this computer.";
+}
+async function foundTools(recorded) {
+  const out = [];
+  for (const tool of recorded) {
+    if (await lstat13(join43(agentHome(), tool.dir)).catch(() => null) !== null) out.push(tool);
+  }
+  return out;
+}
+function effectsLines(o, effects, days, kind) {
+  const names = o.toolLabels.join(", ");
+  const lines2 = [];
+  const seen = effects === null ? null : effects[kind];
+  if (seen !== null) {
+    if (seen.hooksAdded.length > 0) {
+      lines2.push(
+        `It adds: ${seen.hooksAdded.join(", ")}. The end-of-conversation hook keeps each ended conversation \u2014 the person's messages and the final answers, secrets masked \u2014 on this computer for ${days} days, or sends it to the account brain once the account agreed to outside AI processing; it also adds again any other memgineering hook that is missing there.`
+      );
+    }
+    if (seen.hooksRemoved.length > 0) {
+      lines2.push(`It removes: ${seen.hooksRemoved.join(", ")}.`);
+    }
+    lines2.push(
+      `It rewrites memgineering's guide and sub-skill files in ${names}${seen.files.length > 0 ? ` (${seen.files.length} file(s))` : ""}, a file that differs and a file the refresh left included` + (kind === "noHooks" ? ", the guide with the tail that tells the agent to run the commands itself" : "") + (seen.edited.length > 0 ? `. It replaces ${seen.edited.length} file(s) that differ from what setup last wrote: ${seen.edited.join(", ")} \u2014 what the person typed in them is lost` : "") + (kind === "yes" ? ", and Codex may ask the person to approve its hooks again." : ".")
+    );
+  } else {
+    lines2.push(
+      kind === "yes" ? `It rewrites memgineering's guide and sub-skill files in ${names}, a file that differs and a file the refresh left included, adds the end-of-conversation hook and any other memgineering hook that is missing there where the hooks are recorded on, and Codex may ask the person to approve its hooks again.${COULD_NOT_LOOK}` : `It rewrites memgineering's guide and sub-skill files in ${names}, a file that differs and a file the refresh left included, and removes every memgineering hook from those tools.${COULD_NOT_LOOK}`
+    );
+  }
+  if (o.other.named) {
+    const asked = (kind === "yes" ? o.yes : o.noHooks) ?? o.yes ?? "";
+    lines2.push(...otherEffectLines(o.other, false, `${asked} --dry-run`));
+  }
+  lines2.push(
+    kind === "yes" ? 'It starts no sign-in, keeps the auto-update and hook answers recorded here, and writes only into those tools (a tool found on the machine and not named stays as it is). Its receipt will say "Added under the hooks already switched on \u2026 nobody was asked about it": that is the line a run leaves where the hook was added under an answer given before the hook existed, and it is said even after the person said yes.' : "It starts no sign-in, keeps the auto-update answer recorded here, records the hooks as off for this computer, and writes only into those tools (a tool found on the machine and not named stays as it is)."
+  );
+  return lines2;
+}
+async function fullText(o, effects) {
+  const days = await conversationRetentionDays();
+  const lines2 = [
+    `## The agent guidance on this computer needs the person.`,
+    "",
+    `The guide and sub-skills in ${o.recordedLabels.join(", ")} were written by ${releaseWords(o.recorded)}; this memgineering is ${o.running}. ` + (o.refreshed.length > 0 ? `${o.refreshed.join(", ")} ${o.refreshed.length === 1 ? "has" : "have"} been brought up to date by itself \u2014 only unedited text, nothing else. ` : "") + "What is left is not something it may do unasked:",
+    ""
+  ];
+  if (o.hookQuestion.length > 0) {
+    lines2.push(
+      `- A hook this release adds is not installed (${o.hookQuestion.join(", ")}). Tell the person what it keeps and ask. Three answers exist; none is run before they have answered.`
+    );
+  }
+  if (o.differs.length > 0) {
+    lines2.push(
+      `- ${o.differs.length} file(s) that differ from what setup last wrote: ${o.differs.join(", ")}. The command below replaces them with this release's text and says which it replaced; anything the person typed inside the setup block or the skill is lost, text outside the block is kept.`
+    );
+  }
+  if (o.markers.length > 0) {
+    lines2.push(
+      `- A guide whose markers are broken (${o.markers.join(", ")}). Nothing was written there. Setup reports the file and the repair; the guide's own marker lines have to be put right first.`
+    );
+  }
+  if (o.links.length > 0) {
+    lines2.push(
+      `- A file behind a link \u2014 the tool's folder, its skills folder, a sub-skill's folder or the file itself (${o.links.join(", ")}). It is never written through a link; setup says what it does for it.`
+    );
+  }
+  if (o.unwritable.length > 0) {
+    lines2.push(
+      `- A file the CLI does not replace: it has a second name, or its owner cannot write it (${o.unwritable.join(", ")}). The command below (setup) does replace it.`
+    );
+  }
+  if (o.odd.length > 0) {
+    lines2.push(
+      `- An entry that is not a plain file (${o.odd.join(", ")}): a pipe, a device or a folder where a file should be. It was not opened.`
+    );
+  }
+  if (o.hookFiles.length > 0) {
+    lines2.push(
+      `- A hooks file that does not read as JSON (${o.hookFiles.join(", ")}). Setup refuses it and says so; fix the file, then a later setup adds the hook. This is said once.`
+    );
+  }
+  if (o.autoUpdateOff) {
+    lines2.push(
+      "- Auto-update is off on this computer, so nothing is brought up to date by itself on this computer: a session start does not do it either. The command below brings the text up to date and keeps that answer."
+    );
+  }
+  if (o.untrusted) {
+    lines2.push(
+      "- This computer has no readable record of which release wrote the guidance, so nothing is brought up to date by itself on this computer and nothing was touched. The command below writes this release's text and records it."
+    );
+  }
+  if (o.behind.length > 0) {
+    lines2.push(
+      o.startMayRefresh ? `- The guide and sub-skill text in ${o.behind.join(", ")} is from an older release than this one. It is unedited, so the command below brings it up to date. Where memgineering's session-start hook runs in a tool, the next session start there brings the text up to date by itself and no command is needed${o.other.named ? " (this is true of the tools on setup's list only)" : ""}; if this notice is still shown after a new session, that hook is not running there (a tool that asks to trust a changed hook runs none of them until it is trusted there).` : `- The guide and sub-skill text in ${o.behind.join(", ")} is from an older release than this one. It is unedited, and ${noRefreshByItself(o)}: only the command below brings it up to date.`
+    );
+  }
+  if (o.failed.length > 0) {
+    lines2.push(
+      `- ${o.failed.length} file(s) could not be written (${o.failed.join(", ")}): a folder that cannot be written to, or a full disk. The first session start of each day tries it again, and the command below does it at once (so a person who repaired it can run the command, or wait for the next day's first start).`
+    );
+  }
+  if (o.other.named) {
+    for (const sentence of otherSentences(o.other, null)) lines2.push(`- ${sentence}`);
+  }
+  const names = o.toolLabels.join(", ");
+  if (o.yes !== null) {
+    lines2.push(
+      "",
+      o.hookQuestion.length > 0 ? "YES \u2014 run:" : "If the person agrees, run:",
+      "",
+      "```bash",
+      o.yes,
+      "```",
+      ""
+    );
+    lines2.push(...effectsLines(o, effects, days, "yes"));
+    if (o.hookQuestion.length > 0) lines2.push(...pluginAnswerLines(o, "yes"));
+    if (o.hookQuestion.length > 0) {
+      lines2.push(
+        "",
+        `NO HOOKS \u2014 run:`,
+        "",
+        "```bash",
+        o.noHooks ?? "",
+        "```",
+        "",
+        `It switches the hooks off for ${names}: every memgineering hook goes from those tools, the one that shows the person's rules before an edit included (rules are then shown only when the agent runs \`memgineering rules\`). There is no command for the new hook alone. It is recorded for the computer.`,
+        ...effectsLines(o, effects, days, "noHooks"),
+        ...pluginAnswerLines(o, "noHooks"),
+        "",
+        "PUT IT OFF \u2014 run:",
+        "",
+        "```bash",
+        o.notNow ?? "",
+        "```",
+        "",
+        "It installs and removes nothing and touches no tool file: it records on this computer that the question was put off for this release, which stops it being put again in this release. A later `setup` with the hooks on still adds the hook and says so; the question comes again in the next release.",
+        ...pluginAnswerLines(o, "notNow")
+      );
+    }
+  } else if (o.builtInWaits) {
+    lines2.push("", "Tell the person in one or two sentences.");
+  }
+  if (o.other.named) {
+    lines2.push(
+      "",
+      "TOOLS NOT ON SETUP'S LIST ONLY \u2014 if the person agrees, run:",
+      "",
+      "```bash",
+      REFRESH_OTHER_COMMAND,
+      "```",
+      "",
+      ...otherEffectLines(o.other, true, `${REFRESH_OTHER_COMMAND} --dry-run`)
+    );
+  }
+  lines2.push("", "Do not call setup finished on this computer.");
+  return lines2.join("\n");
+}
+async function viewOf(cfg, store, opts) {
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  const stampLower = stamp === null || semver5.gt(VERSION, stamp);
+  const left = store.left;
+  const hookFiles = left.hookFiles.filter((f) => !store.told.includes(f));
+  const builtInWaits = hasLeft(pendingLeft(store));
+  const recordedOthers = toolsOf(await readOtherTools()) ?? [];
+  const other = otherNamedFrom(recordedOthers, store);
+  const causes = builtInWaits || other.named;
+  const refreshedUnsaid = store.refreshed.length > 0 && !store.refreshedSaid;
+  if (!causes && !refreshedUnsaid) return null;
+  const installed2 = Object.keys(cfg.system.installed);
+  const recorded = TOOLS.filter(
+    (t) => !store.history.includes(t.id) && installed2.some((k) => k.startsWith(`${t.dir}/`))
+  );
+  const found = opts.full ? await holdingAndFound(cfg) : [];
+  const toolIds = opts.full ? found.map((t) => t.id) : store.effects?.toolIds ?? [];
+  const fixable = left.differs.length > 0 || left.unwritable.length > 0 || left.autoUpdateOff || left.untrusted || left.failed.length > 0 || left.hookQuestion.length > 0 || left.behind.length > 0;
+  const yes = (opts.full || left.behind.length > 0) && fixable && toolIds.length > 0 ? "memgineering setup --agent --no-login --tools " + toolIds.join(",") : null;
+  const view = {
+    recorded: cfg.system.guidanceVersion,
+    running: VERSION,
+    untrusted: left.untrusted,
+    autoUpdateOff: left.autoUpdateOff,
+    differs: left.differs,
+    markers: left.markers,
+    links: left.links,
+    unwritable: left.unwritable,
+    odd: left.odd,
+    hookQuestion: left.hookQuestion,
+    behind: labelsOf(left.behind),
+    startMayRefresh: startMayRefresh(cfg),
+    hookFiles,
+    builtInWaits,
+    other,
+    otherCommand: other.named ? REFRESH_OTHER_COMMAND : null,
+    failed: left.failed,
+    // A tool that is not on the list is named here only while the record names it for a reason: a
+    // current one is said nowhere.
+    recordedLabels: [
+      ...recorded.map((t) => t.label),
+      ...recordedOthers.filter(
+        (t) => [...other.behind, ...other.left, ...other.notLooked].some((n) => n.name === t.name)
+      ).map((t) => printable(t.name, 32))
+    ],
+    toolIds,
+    toolLabels: found.map((t) => t.label),
+    // The tools the question is about that have the plugin too (the check stored which: the hook
+    // process reads no plugin record, and neither does a page).
+    pluginLabels: TOOLS.filter(
+      (t) => toolIds.includes(t.id) && store.pluginIn.includes(t.id) && left.hookQuestion.some((q2) => q2.endsWith(`(${t.label})`))
+    ).map((t) => t.label),
+    // What the LAST CHECK found: a tool it brought up to date and that is not behind again.
+    refreshed: TOOLS.filter(
+      (t) => store.refreshed.includes(t.id) && !left.behind.includes(t.id)
+    ).map((t) => t.label),
+    yes,
+    noHooks: yes === null || left.hookQuestion.length === 0 ? null : `${yes} --hook off`,
+    notNow: left.hookQuestion.length === 0 ? null : "memgineering setup --hook-defer",
+    onlyRefreshed: !causes,
+    line: "",
+    full: "",
+    hint: "",
+    said: () => markSaid({ refreshed: refreshedUnsaid || view.refreshed.length > 0, told: hookFiles })
+  };
+  view.line = causes ? waitingLine(view) : refreshedLine(view);
+  if (opts.full) {
+    view.full = causes ? await fullText(view, store.effects) : view.line;
+    view.hint = causes ? hintText(view) : view.line;
+  }
+  return view;
+}
+async function guidanceFromStore(cfg) {
+  if (isCarriedCopy()) return null;
+  const inner = await guidanceFromStoreOf(cfg);
+  const record = await readOtherTools();
+  const extra = record.state === "unusable" ? record.problem.words : [keptLine(record.kept), forgettingLine(record.forgetting)].filter((l) => l !== null).join(" ") || null;
+  if (extra === null) return inner;
+  return {
+    line: inner === null ? extra : `${extra}
+${inner.line}`,
+    said: inner?.said ?? (async () => {
+    })
+  };
+}
+async function guidanceFromStoreOf(cfg) {
+  if (!isSetUp(cfg)) return null;
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  if (stamp !== null && semver5.lt(VERSION, stamp)) return null;
+  const stampLower = stamp === null || semver5.gt(VERSION, stamp);
+  const store = await trustedStore(cfg);
+  if (store === null) {
+    const installed2 = Object.keys(cfg.system.installed);
+    const named2 = TOOLS.some((t) => installed2.some((k) => k.startsWith(`${t.dir}/`)));
+    const others = toolsOf(await readOtherTools()) ?? [];
+    if (stampLower && (named2 || others.length > 0)) {
+      return {
+        line: stampOnlyLine(
+          cfg.system.guidanceVersion,
+          others.map((t) => t.name)
+        ),
+        said: async () => {
+        }
+      };
+    }
+    if (others.length === 0) return null;
+    const view2 = await viewOf(cfg, emptyStoreFor(cfg), { full: false });
+    return view2 === null ? null : { line: view2.line, said: view2.said };
+  }
+  const view = await viewOf(cfg, store, { full: false });
+  if (view === null) return null;
+  return { line: view.line, said: view.said };
+}
+async function liveGuidance(cfg) {
+  if (isCarriedCopy()) return null;
+  if (!isSetUp(cfg)) return null;
+  const stamp = asRelease(cfg.system.guidanceVersion);
+  if (stamp !== null && semver5.lt(VERSION, stamp)) return null;
+  const stampLower = stamp === null || semver5.gt(VERSION, stamp);
+  const stored = await trustedStore(cfg);
+  const others = toolsOf(await readOtherTools()) ?? [];
+  const otherNamed = others.length > 0 && otherNamedFrom(others, stored).named;
+  if (!stampLower && !otherNamed && (stored === null || !(hasLeft(pendingLeft(stored)) || Object.values(stored.tools).some((t) => semver5.lt(t.text, VERSION))))) {
+    return null;
+  }
+  const result = await checkGuidance({ refresh: false, waitMs: 1e3 });
+  const store = result?.store ?? await trustedStore(cfg) ?? (others.length > 0 ? emptyStoreFor(cfg) : null);
+  if (store === null) return null;
+  const view = await viewOf(cfg, store, { full: true });
+  return view === null || view.onlyRefreshed ? null : view;
+}
+async function startWorkerFromHook() {
+  try {
+    if (await needsWorker(await loadConfig())) startGuidanceWorker({ refresh: true });
+  } catch {
+  }
+}
+var WORKER_LIMIT_MS, toolsInRecord, asRelease, startMayRefresh, workerCouldChange, KINDS, kindsOf, PAGE_OTHER_TOOLS, releaseWords, labelsOf, joinLabels, COULD_NOT_LOOK;
+var init_guidance_upkeep = __esm({
+  "src/commands/guidance-upkeep.ts"() {
+    "use strict";
+    init_atomic();
+    init_brand();
+    init_config();
+    init_other_tools_record();
+    init_conversation_archive();
+    init_guidance_store();
+    init_guidance_worker_start();
+    init_hook_refresh();
+    init_next_step();
+    init_plugin_runtime();
+    init_setup_tool_state();
+    init_path_lock();
+    init_setup_progress2();
+    init_version();
+    init_guidance_other();
+    init_setup();
+    WORKER_LIMIT_MS = 2e4;
+    toolsInRecord = (installed2) => {
+      const keys = Object.keys(installed2);
+      return TOOLS.filter((tool) => keys.some((key2) => key2.startsWith(`${tool.dir}/`)));
+    };
+    asRelease = (v) => typeof v === "string" && semver5.valid(v) !== null ? v : null;
+    startMayRefresh = (cfg) => cfg.system.autoUpdate !== "off" && asRelease(cfg.system.guidanceVersion) !== null;
+    workerCouldChange = (store, cfg) => startMayRefresh(cfg) && store.left.behind.some((id) => {
+      const tool = TOOLS.find((t) => t.id === id);
+      return tool !== void 0 && !store.left.failed.some((k) => k.startsWith(`${tool.dir}/`));
+    });
+    KINDS = [
+      [(o) => o.hookQuestion.length > 0, "a hook this release adds"],
+      [(o) => o.differs.length > 0, "a file that differs from what setup last wrote"],
+      [(o) => o.markers.length > 0, "a guide whose markers are broken"],
+      [(o) => o.links.length > 0, "a file behind a link"],
+      [(o) => o.unwritable.length > 0, "a file the CLI does not replace (a second name, or read-only)"],
+      [(o) => o.odd.length > 0, "an entry that is not a plain file"],
+      [(o) => o.hookFiles.length > 0, "a hooks file setup cannot read"],
+      [(o) => o.autoUpdateOff, "auto-update is off"],
+      [(o) => o.untrusted, "a record setup left that cannot be trusted"],
+      [(o) => o.failed.length > 0, "a file that could not be written"],
+      [
+        (o) => o.behind.length > 0,
+        "guide and sub-skill text from an older release that nothing has refreshed"
+      ]
+    ];
+    kindsOf = (o) => [...KINDS.filter(([has]) => has(o)).map(([, words]) => words), ...otherKinds(o.other)].join(", ");
+    PAGE_OTHER_TOOLS = 2;
+    releaseWords = (recorded) => recorded === void 0 ? "an unknown release" : `release ${recorded}`;
+    labelsOf = (ids) => TOOLS.filter((t) => ids.includes(t.id)).map((t) => t.label);
+    joinLabels = (labels) => labels.join(" and ");
+    COULD_NOT_LOOK = " (What it would do could not be looked at: an entry in a tool's folder is not a plain file.)";
+  }
+});
+
+// src/lib/next-step.ts
+import { access as access4, mkdir as mkdir20, readFile as readFile39, writeFile as writeFile15 } from "fs/promises";
+import { join as join44 } from "path";
+function isSetUp(cfg) {
+  return Object.keys(cfg.system.installed).length > 0;
+}
+function terminalLocale(env) {
+  return env["LC_ALL"] || env["LC_MESSAGES"] || env["LANG"] || Intl.DateTimeFormat().resolvedOptions().locale || "";
+}
+function brainLocaleHere(env = process.env) {
+  return /^ko(?:[_.@-]|$)/i.test(terminalLocale(env)) ? "ko" : "en";
+}
+function personSetupLine(env = process.env) {
+  return PERSON_SETUP_LINE[brainLocaleHere(env)];
+}
+function connectedMarker(at2) {
+  return join44(brandHome(), `setup-connected-shown-${at2.replace(/[^0-9A-Za-z]/g, "")}`);
+}
+async function connectedNoticeShown(at2) {
+  return readFile39(connectedMarker(at2), "utf8").then(
+    () => true,
+    () => false
+  );
+}
+async function markConnectedNoticeShown(at2) {
+  try {
+    await mkdir20(brandHome(), { recursive: true });
+    await writeFile15(connectedMarker(at2), `${(/* @__PURE__ */ new Date()).toISOString()}
+`);
+  } catch {
+  }
+}
+async function claimFullSetupNotice() {
+  const marker = join44(brandHome(), "setup-notice-shown");
+  try {
+    await readFile39(marker, "utf8");
+    return false;
+  } catch {
+  }
+  try {
+    await mkdir20(brandHome(), { recursive: true });
+    await writeFile15(marker, `${(/* @__PURE__ */ new Date()).toISOString()}
+`);
+  } catch {
+  }
+  return true;
+}
+function dayOf2(now) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+async function claimRefreshNoticeToday(now = /* @__PURE__ */ new Date()) {
+  const marker = join44(brandHome(), "guidance-notice-shown");
+  const today = `${VERSION} ${dayOf2(now)}`;
+  const last = await readFile39(marker, "utf8").then(
+    (text) => text.trim(),
+    () => null
+  );
+  if (last === today) return false;
+  await markRefreshNoticeShown(now);
+  return true;
+}
+async function refreshNoticeDueToday(now = /* @__PURE__ */ new Date()) {
+  const last = await readFile39(join44(brandHome(), "guidance-notice-shown"), "utf8").then(
+    (text) => text.trim(),
+    () => null
+  );
+  return last !== `${VERSION} ${dayOf2(now)}`;
+}
+async function markRefreshNoticeShown(now = /* @__PURE__ */ new Date()) {
+  try {
+    await mkdir20(brandHome(), { recursive: true });
+    await writeFile15(join44(brandHome(), "guidance-notice-shown"), `${VERSION} ${dayOf2(now)}
+`);
+  } catch {
+  }
+}
+async function claimFirstRunPersonLine() {
+  const exists4 = (path) => access4(path).then(
+    () => true,
+    () => false
+  );
+  if (await exists4(configPath())) return false;
+  const marker = join44(brandHome(), "person-line-shown");
+  if (await exists4(marker)) return false;
+  try {
+    await mkdir20(brandHome(), { recursive: true });
+    await writeFile15(marker, `${(/* @__PURE__ */ new Date()).toISOString()}
+`);
+  } catch {
+  }
+  return true;
+}
+function confirmUploadNotice(p) {
+  const who = p.account_email ?? "the account `setup --web` connected";
+  const command = printedCommand([
+    "memgineering",
+    "push",
+    "--vault",
+    p.path,
+    ...p.brain_id && UUID2.test(p.brain_id) ? ["--brain", p.brain_id] : []
+  ]);
+  const upload = command === null ? "If that is your user's account, upload them with `memgineering push --vault` naming that folder \u2014 its path cannot be written out as one command line here, so no command is printed." : `If that is your user's account, this uploads them:
+
+\`\`\`bash
+${command}
+\`\`\``;
+  return `## Notes are waiting to be uploaded \u2014 after a check.
+
+\`memgineering setup --web\` chose to upload \`${p.path}\` to a brain on **${who}**.
+This machine has not sent them: an upload decided on the setup screen waits
+until somebody here has seen which account would receive the notes.
+
+${upload}
+
+If it is not, \`memgineering logout\` disconnects this machine from that account
+and nothing is uploaded. If you are not sure which it is, ask them.`;
+}
+function setupConnectedNotice(c2) {
+  const who = c2.email ?? "an account with no email on record";
+  return `## This machine is signed in as **${who}**.
+
+\`memgineering setup --web\` connected it to that account. If that is not your user's account,
+\`memgineering logout\` disconnects it, and nothing they write reaches that brain.`;
+}
+function nextStepFor(cfg, signedIn = false, seen = {}) {
+  if (cfg.system.pendingUpload) {
+    return { id: "confirm_upload", markdown: confirmUploadNotice(cfg.system.pendingUpload) };
+  }
+  if (cfg.system.setupConnected && !seen.connected) {
+    return { id: "setup_connected", markdown: setupConnectedNotice(cfg.system.setupConnected) };
+  }
+  if (signedIn && cfg.brain.cloud === void 0) {
+    return { id: "point_at_a_brain", markdown: POINT_AT_A_BRAIN };
+  }
+  if (isSetUp(cfg) && seen.guidance !== void 0 && seen.guidance !== null) {
+    return {
+      id: "refresh_guidance",
+      markdown: seen.guidance.full,
+      line: seen.guidance.line,
+      ...seen.guidance.said === void 0 ? {} : { said: seen.guidance.said }
+    };
+  }
+  if (cfg.brain.cloud !== void 0 && cfg.brain.cloud.api_url === apiUrl()) return null;
+  if (!isSetUp(cfg) && seen.plugin !== true) {
+    return { id: "finish_setup", markdown: FINISH_SETUP };
+  }
+  if (cfg.brain.brains.length === 0 && cfg.brain.cloud === void 0) {
+    return { id: "connect_a_brain", markdown: CONNECT_A_BRAIN };
+  }
+  return null;
+}
+async function currentNextStep(who = {}) {
+  try {
+    const stored = await readCredentials().catch(() => null);
+    const cfg = await loadConfig();
+    const connected = cfg.system.setupConnected ? await connectedNoticeShown(cfg.system.setupConnected.at) : false;
+    let guidance = null;
+    if (who.guidance !== false && isSetUp(cfg) && (who.session === true || who.full === true || await refreshNoticeDueToday())) {
+      const upkeep = await Promise.resolve().then(() => (init_guidance_upkeep(), guidance_upkeep_exports));
+      if (who.full === true) {
+        const view = await upkeep.liveGuidance(cfg);
+        if (view !== null) guidance = { line: view.line, full: view.full, said: view.said };
+      } else {
+        const heard = await upkeep.guidanceFromStore(cfg);
+        if (heard !== null) guidance = { line: heard.line, full: heard.line, said: heard.said };
+      }
+    }
+    const plugin = isSetUp(cfg) ? false : who.assumePlugin === true || isCarriedCopy() || who.hook !== true && await anyPluginPresent();
+    return nextStepFor(cfg, stored !== null && stored.api_url === apiUrl(), {
+      connected,
+      guidance,
+      plugin
+    });
+  } catch {
+    return null;
+  }
+}
+var FINISH_SETUP, SETUP_NUDGE, PERSON_SETUP_LINE, CONNECT_A_BRAIN, POINT_AT_A_BRAIN, UUID2;
+var init_next_step = __esm({
+  "src/lib/next-step.ts"() {
+    "use strict";
+    init_brand();
+    init_api_client();
+    init_credentials();
+    init_config();
+    init_plugin_host();
+    init_plugin_runtime();
+    init_version();
+    init_shell_quote();
+    FINISH_SETUP = `## memgineering is installed, but not set up yet.
+
+Nothing is connected: there is no brain to read, and the agent tools on this
+machine have no memgineering guidance yet. Setup is one command:
+
+\`\`\`bash
+memgineering setup --web
+\`\`\`
+
+It does NOT wait for them. It returns in a few seconds \u2014 measured \u2014 and leaves
+a setup screen open in their browser at memgineering.com, where they sign in.
+Nothing is installed until they have, and this machine picks it up on its own.
+
+If they have not already asked you to set it up, ask them first \u2014 it opens a
+browser window on their computer. Once you run it, tell them in their language
+that the setup screen is open. It prints a short code first: show it to them,
+because the screen asks them to compare it.
+
+No browser on this machine (a server, a container, a sandbox)? Run
+\`memgineering setup --web --print-url\` and give them the link to open on the
+computer they are actually sitting at.
+
+\`setup --agent\` answers every setup question on their behalf, and
+\`--no-login\` answers the biggest one \u2014 no account, so the memory cannot follow
+them to another machine. Use it only when they have said they would rather you
+decided, or when this machine cannot reach a browser and \`--print-url\` is no
+use to them either.
+
+Setup's output then says how to connect their brain \u2014 create one, pick one, or
+move existing notes up.
+
+The \`memgineering-setup\` skill covers what comes after.`;
+    SETUP_NUDGE = "memgineering is installed, but not set up yet. `memgineering setup --web` opens a setup screen in their browser and does NOT wait for them \u2014 ask them first unless they asked you to set it up.\nThe full notes: run `memgineering` on its own.";
+    PERSON_SETUP_LINE = {
+      en: "Tell your AI: \u201Cinstall and set up memgineering\u201D",
+      ko: "AI\uC5D0\uAC8C \u300Cmemgineering \uC124\uCE58\uD558\uACE0 \uC138\uD305\uD574 \uC918\u300D\uB77C\uACE0 \uB9D0\uD558\uC138\uC694"
+    };
+    CONNECT_A_BRAIN = `## memgineering is set up, and no brain is connected.
+
+A brain is where their memory lives. Until one is connected there is nothing
+to recall and nowhere to remember. Where it lives is your user's choice:
+
+\`\`\`bash
+memgineering setup-state                                  # the setup steps, from the first one
+memgineering init <empty-folder> --areas --locale <ko|en> # a brain on this computer, in ten areas
+\`\`\`
+
+Notes they already keep are brought into the brain as material during setup \u2014
+copied in, the folder itself left as it is. Never make the notes folder itself
+the brain.
+
+Read \`memgineering-setup\` for accounts and which of their tools this reaches.
+
+Synced instead? \`memgineering login\`, then \`memgineering create <name> --areas --locale <ko|en>\`.`;
+    POINT_AT_A_BRAIN = `## Signed in, and this machine reads no brain yet.
+
+\`memgineering brains\` lists what is on the account.
+\`memgineering use --brain <name>\` points this machine at one.
+\`memgineering create <name> --areas --locale <ko|en>\` makes one and points here, when the account has none yet.
+`;
+    UUID2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   }
 });
 
@@ -24490,9 +24510,9 @@ function describe(path) {
 
 // src/lib/local-brain/store.ts
 init_src3();
-import { createHash as createHash9, randomUUID as randomUUID3 } from "crypto";
+import { createHash as createHash9, randomUUID as randomUUID4 } from "crypto";
 import { constants as constants2 } from "fs";
-import { access, lstat as lstat5, mkdir as mkdir12, readFile as readFile20, readdir as readdir9, rm as rm10 } from "fs/promises";
+import { access, lstat as lstat5, mkdir as mkdir12, readFile as readFile20, readdir as readdir9, rm as rm9 } from "fs/promises";
 import { dirname as dirname8, join as join23, relative as relative2, sep as sep2 } from "path";
 
 // ../../packages/storage-adapter/src/local-file/cas-adapter.ts
@@ -25559,7 +25579,7 @@ init_lock();
 
 // src/lib/local-brain/layout.ts
 init_src3();
-import { mkdir as mkdir10, readFile as readFile17, writeFile as writeFile11 } from "fs/promises";
+import { mkdir as mkdir10, readFile as readFile17, writeFile as writeFile10 } from "fs/promises";
 import { dirname as dirname7, join as join20 } from "path";
 
 // ../../packages/storage-adapter/src/local-file/layout-marker.ts
@@ -25626,7 +25646,7 @@ async function createNewLayoutBrain(root, locale, opts = {}) {
     const abs = join20(root, file.path);
     await mkdir10(dirname7(abs), { recursive: true });
     try {
-      await writeFile11(abs, file.content, { encoding: "utf8", mode: 384, flag: "wx" });
+      await writeFile10(abs, file.content, { encoding: "utf8", mode: 384, flag: "wx" });
       written.push(file.path);
     } catch (err) {
       if (err?.code !== "EEXIST") throw err;
@@ -25634,7 +25654,7 @@ async function createNewLayoutBrain(root, locale, opts = {}) {
     }
   }
   await mkdir10(dirname7(layoutMarkerPath2(root)), { recursive: true });
-  await writeFile11(
+  await writeFile10(
     layoutMarkerPath2(root),
     `${JSON.stringify({ layout: "areas", version: 1, locale, created_at: (opts.now ?? /* @__PURE__ */ new Date()).toISOString() }, null, 2)}
 `,
@@ -25777,7 +25797,7 @@ init_template_note();
 init_atomic();
 init_ids();
 init_ledger();
-import { mkdir as mkdir11, readFile as readFile19, readdir as readdir8, rename as rename4, rm as rm9, writeFile as writeFile12 } from "fs/promises";
+import { mkdir as mkdir11, readFile as readFile19, readdir as readdir8, rename as rename4, rm as rm8, writeFile as writeFile11 } from "fs/promises";
 import { join as join22 } from "path";
 import { z as z35 } from "zod";
 var EntrySchema = z35.object({
@@ -25802,10 +25822,10 @@ var originalFile = (root, id) => join22(trashDir(root), `${id}.original`);
 async function writeBytes(abs, bytes3) {
   const tmp = `${abs}.${process.pid}.tmp`;
   try {
-    await writeFile12(tmp, bytes3, { mode: 384 });
+    await writeFile11(tmp, bytes3, { mode: 384 });
     await rename4(tmp, abs);
   } catch (err) {
-    await rm9(tmp, { force: true });
+    await rm8(tmp, { force: true });
     throw err;
   }
 }
@@ -25855,9 +25875,9 @@ async function listTrash(root) {
   return entries.sort((a, b) => a.deleted_at.localeCompare(b.deleted_at));
 }
 async function dropTrashEntry(root, id) {
-  await rm9(originalFile(root, id), { force: true });
-  await rm9(textFile(root, id), { force: true });
-  await rm9(metaFile(root, id), { force: true });
+  await rm8(originalFile(root, id), { force: true });
+  await rm8(textFile(root, id), { force: true });
+  await rm8(metaFile(root, id), { force: true });
 }
 function expiredEntries(entries, now, days) {
   return entries.filter((entry2) => {
@@ -26047,7 +26067,7 @@ var LocalBrainStore = class _LocalBrainStore {
   async attach(path, file, text, ctx) {
     const { original, note: note2 } = placeAttachment(path, this.locale);
     refuseUnkeptFile(file);
-    const attachmentId = randomUUID3();
+    const attachmentId = randomUUID4();
     const name = original.slice(original.lastIndexOf("/") + 1);
     const content = attachmentNoteText({
       attachmentId,
@@ -27119,12 +27139,12 @@ var LocalBrainStore = class _LocalBrainStore {
     }
     for (const op of targets) {
       if (op.verb !== "change_folders" || op.from_target === null) continue;
-      const inside = targets.some(
+      const inside2 = targets.some(
         (other) => other !== op && [other.target, other.from_target].some(
           (p) => p !== null && (p.startsWith(`${op.target}/`) || p.startsWith(`${op.from_target}/`))
         )
       );
-      if (inside) {
+      if (inside2) {
         problems.push(
           `${op.op_id} (${op.verb} ${op.target}): this run also changed notes inside the folder it moved, which cannot be checked ahead as one.`
         );
@@ -27384,7 +27404,7 @@ var LocalBrainStore = class _LocalBrainStore {
         if ((raw === null ? null : hashContent(raw)) !== op.hash_after || op.patch === null) {
           stale();
         }
-        if (op.hash_before === null) await rm10(settingsPath(this.root), { force: true });
+        if (op.hash_before === null) await rm9(settingsPath(this.root), { force: true });
         else await writeThenRename(settingsPath(this.root), op.patch.before);
         return record({
           target: SETTINGS_TARGET,
@@ -27865,17 +27885,8 @@ Setup brings this folder in as material: its notes are copied into the new brain
 folder itself is never changed. Ask the person before you start.`
   );
 }
-async function oldInitRefusal(path, cfg) {
-  if (await hasOldLayoutFolderBrain(cfg)) return null;
-  if (await hasOldBrainState(resolve4(path))) return null;
-  return memgError(
-    "invalid_input",
-    "`init` without `--areas` makes a brain in the old layout, and this computer has none",
-    `Nothing was created. A new brain is made in ten areas:
-  ${spanOr(templateCommand(["memgineering", "init"], [path], "--areas --locale <ko|en>"), "`memgineering init --areas --locale <ko|en>` with that folder\u2019s path")} \u2014 in an empty folder, on this computer only;
-  ${SETUP_INSTEAD} (an account brain, or this one).
-Ask the person which, and in which language the area names should be.`
-  );
+async function keepsOldLayout(path, cfg) {
+  return await hasOldLayoutFolderBrain(cfg) || await hasOldBrainState(resolve4(path));
 }
 async function linkHint(folder) {
   const cfg = await loadConfig().catch(() => null);
@@ -28442,6 +28453,7 @@ init_setup_progress2();
 
 // src/commands/import-text.ts
 init_src3();
+init_exclude();
 init_errors();
 init_api_client();
 init_cloud_brain();
@@ -28511,32 +28523,33 @@ async function writerFor(target, confirmed) {
         throw err;
       }
     };
+    const create3 = async (path, text, source, reason2, door2) => {
+      try {
+        const { body } = await post("/note/create", {
+          path,
+          content: text.endsWith("\n") ? text : `${text}
+`,
+          text_source: source,
+          ...reason2 !== null ? { reason: reason2 } : {}
+        });
+        const wire = door2 !== void 0 && isNeverStoreNote(path) ? wireOfAnswer(body?.never_store) : void 0;
+        return {
+          path: typeof body?.path === "string" ? body.path : path,
+          ...wire === void 0 ? {} : { wire }
+        };
+      } catch (err) {
+        if (!(err instanceof MemgError) || err.code !== "note_exists") throw err;
+        return null;
+      }
+    };
     return {
       brain: where.name,
       home: { kind: "cloud", brain },
       neverStorePath: () => neverStoreNotePath("en"),
       isNeverStoreNote: (path) => isNeverStoreNote(path),
+      create: create3,
       append: append2,
-      write: async (path, text, source, reason2, door2) => {
-        try {
-          const { body } = await post("/note/create", {
-            path,
-            content: text.endsWith("\n") ? text : `${text}
-`,
-            text_source: source,
-            ...reason2 !== null ? { reason: reason2 } : {}
-          });
-          const wire = door2 !== void 0 && isNeverStoreNote(path) ? wireOfAnswer(body?.never_store) : void 0;
-          return {
-            path: typeof body?.path === "string" ? body.path : path,
-            done: "created",
-            ...wire === void 0 ? {} : { wire }
-          };
-        } catch (err) {
-          if (!(err instanceof MemgError) || err.code !== "note_exists") throw err;
-          return { ...await append2(path, text, source, reason2, door2), done: "appended" };
-        }
-      }
+      write: createOrAppend(create3, append2)
     };
   }
   const root = where.brain.root;
@@ -28601,52 +28614,55 @@ async function writerFor(target, confirmed) {
       wire: wireOf(readNeverStoreWrite({ before: view.before, after, written: text }))
     };
   };
+  const create2 = async (path, text, source, reason2, door2) => {
+    const stored = placeNote(path, store.locale);
+    await assertNotNeverStore(root, store.locale, [
+      isNeverStoreNote(stored) ? null : text,
+      asReason(reason2),
+      path
+    ]);
+    const created = await waitingForWriteLock(
+      () => store.create(
+        path,
+        text.endsWith("\n") ? text : `${text}
+`,
+        { source, declared: true },
+        ctx(reason2)
+      )
+    );
+    if (created.status === "done") {
+      if (door2 === void 0 || !isNeverStoreNote(stored)) {
+        return { path: created.value.path };
+      }
+      const after = await readNeverStoreNote(root, stored) ?? "";
+      return {
+        path: created.value.path,
+        after,
+        wire: wireOf(readNeverStoreWrite({ before: "", after, written: text }))
+      };
+    }
+    if (created.status === "conflict") return null;
+    settle2(created);
+    throw memgError(
+      "internal_error",
+      "the write ended in a state this does not know",
+      "Nothing is known to be written. Run `memgineering log` to see the last change, then try again."
+    );
+  };
   return {
     brain: root,
     home: { kind: "local", root, locale: store.locale },
     neverStorePath: () => neverStoreNotePath(store.locale),
     isNeverStoreNote: (path) => isNeverStoreNote(placeNote(path, store.locale)),
+    create: create2,
     append,
-    write: async (path, text, source, reason2, door2) => {
-      const stored = placeNote(path, store.locale);
-      await assertNotNeverStore(root, store.locale, [
-        isNeverStoreNote(stored) ? null : text,
-        asReason(reason2),
-        path
-      ]);
-      const created = await waitingForWriteLock(
-        () => store.create(
-          path,
-          text.endsWith("\n") ? text : `${text}
-`,
-          { source, declared: true },
-          ctx(reason2)
-        )
-      );
-      if (created.status === "done") {
-        if (door2 === void 0 || !isNeverStoreNote(stored)) {
-          return { path: created.value.path, done: "created" };
-        }
-        const after = await readNeverStoreNote(root, stored) ?? "";
-        return {
-          path: created.value.path,
-          done: "created",
-          after,
-          wire: wireOf(readNeverStoreWrite({ before: "", after, written: text }))
-        };
-      }
-      if (created.status === "conflict") {
-        return { ...await append(path, text, source, reason2, door2), done: "appended" };
-      }
-      settle2(created);
-      throw memgError(
-        "internal_error",
-        "the write ended in a state this does not know",
-        "Nothing is known to be written. Run `memgineering log` to see the last change, then try again."
-      );
-    }
+    write: createOrAppend(create2, append)
   };
 }
+var createOrAppend = (create2, append) => async (path, text, source, reason2, door2) => {
+  const created = await create2(path, text, source, reason2, door2);
+  return created === null ? { ...await append(path, text, source, reason2, door2), done: "appended" } : { ...created, done: "created" };
+};
 function holdsWholeBlock(text, block) {
   const note2 = text.replace(/\r\n/g, "\n");
   const wanted = block.replace(/\r\n/g, "\n");
@@ -28761,6 +28777,80 @@ async function runWriteText(text, opts, target = {}) {
   };
   if (outcome?.heldUnknown) UNKNOWN_HELD.add(result);
   return result;
+}
+function isRuleInForce(path, note2, rule) {
+  const text = note2.replace(/\r\n/g, "\n").trim();
+  const wanted = rule.replace(/\r\n/g, "\n").trim();
+  if (text === wanted) return true;
+  if (text.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, "").trim() !== wanted) return false;
+  const { memory, claims } = mapNoteToMemory({ path, content: note2, revision: null });
+  const freshness = freshnessOf(memory, claims, /* @__PURE__ */ new Date());
+  const scope = declaredScopeOf(memory);
+  return freshness !== "retired" && freshness !== "expired" && (scope === null || isGlobalScope(scope));
+}
+var RULE_NAMES_TRIED = 20;
+async function runWriteRule(text, opts, target = {}) {
+  const body = text.trim();
+  if (body === "" || body.length > MAX_TEXT) {
+    throw memgError(
+      "invalid_input",
+      body === "" ? "the rule is empty" : `the rule is longer than ${MAX_TEXT} characters`,
+      "Nothing was written. Say the rule in a few lines."
+    );
+  }
+  const writer = await writerFor(target, opts.confirmed);
+  const { home } = writer;
+  const source = opts.by === "person" ? "user_dictated" : "ai_written";
+  const reason2 = sanitizeRationale(opts.reason) ?? sanitizeRationale(
+    opts.by === "person" ? "the person said this" : "worked out from the person\u2019s material"
+  );
+  const key2 = brainKeyOf(
+    home.kind === "local" ? { kind: "folder", root: home.root } : { kind: "account", apiUrl: home.brain.apiUrl, brainId: home.brain.brainId }
+  );
+  const hidden = home.kind === "local" ? await hiddenIn(home.root, home.locale) : () => false;
+  const pathOf = (attempt) => `${areaFolderName("ai-rules", "en")}/${opts.nameOf(attempt)}`;
+  const free = [];
+  for (let attempt = 0; attempt < RULE_NAMES_TRIED; attempt += 1) {
+    const path = pathOf(attempt);
+    if (hidden(path)) continue;
+    const there = await currentNote(home, path);
+    if (there === null) {
+      free.push(path);
+      if (attempt > 0) break;
+    } else if (isRuleInForce(there.path, there.text, body)) {
+      const mine = wroteBlock(await readComputerRecord(key2), there.path, body, source);
+      return { path: there.path, done: "already_there", source: mine ? source : null };
+    }
+  }
+  for (const path of free) {
+    const written = await writer.create(path, body, source, reason2);
+    if (written === null) {
+      const taken = await currentNote(home, path);
+      if (taken !== null && isRuleInForce(taken.path, taken.text, body))
+        return { path: taken.path, done: "already_there", source: null };
+      continue;
+    }
+    const damaged = await addWrittenBlock(key2, written.path, body, source).catch(() => null);
+    return {
+      path: written.path,
+      done: "created",
+      source,
+      ...damaged === null ? {} : { damaged_record: damagedRecordReport(damaged, "text") }
+    };
+  }
+  throw memgError(
+    "invalid_input",
+    "no free name was found for this rule\u2019s note",
+    'Nothing was written. Either the brain\u2019s own exclusions (`.memgdeny`, `.memgignore`) hide every name it was given, or notes with those names hold other text. Name the note yourself: `memgineering import --text "<rule>" --area ai-rules --name "<topic>.md" --by person --reason "<why>"`.'
+  );
+}
+async function hiddenIn(root, locale) {
+  const adapter = await LocalFileReadAdapter.openVault(root);
+  const { ignore } = await LocalFileReadAdapter.readVaultRules(root);
+  return (path) => {
+    const placed = placeNote(path, locale);
+    return adapter.denyReasonFor(placed) !== null || isExcluded(placed, false, ignore);
+  };
 }
 var markOfState = (state) => state === "backtick" ? "```" : state === "tilde" ? "~~~" : null;
 function countedItems(note2) {
@@ -30002,7 +30092,7 @@ async function readBody(source) {
 
 // src/commands/brain-admin.ts
 init_src3();
-import { readFile as readFile30, rm as rm11 } from "fs/promises";
+import { readFile as readFile30, rm as rm10 } from "fs/promises";
 import { join as join31 } from "path";
 import { Command as Command5 } from "commander";
 init_atomic();
@@ -30350,7 +30440,7 @@ Notes on this disk: ${await linkHint()}.`
     });
     if (opts.purge) {
       await clearCache(cacheDirFor(brain.root, brandHome()));
-      await rm11(stateDirFor(brain.root), { recursive: true, force: true });
+      await rm10(stateDirFor(brain.root), { recursive: true, force: true });
     }
     printDual({
       json: { unlinked: brain.root, purged: opts.purge === true, remaining: remaining.length },
@@ -30486,7 +30576,7 @@ async function stopReadingHosted(path) {
 
 // src/commands/consolidate.ts
 init_src3();
-import { Command as Command11 } from "commander";
+import { Command as Command13 } from "commander";
 init_errors();
 
 // src/lib/boundary.ts
@@ -30738,7 +30828,7 @@ init_ui();
 
 // src/commands/open.ts
 init_src3();
-import { Command as Command7 } from "commander";
+import { Command as Command9 } from "commander";
 
 // src/lib/card-excerpt.ts
 init_src3();
@@ -30915,22 +31005,31 @@ init_src3();
 
 // src/commands/init.ts
 init_src3();
-import { mkdir as mkdir15, readdir as readdir12, writeFile as writeFile14 } from "fs/promises";
-import { join as join33, resolve as resolve10 } from "path";
-import { Command as Command6, Option } from "commander";
+import { mkdir as mkdir21, readdir as readdir15, writeFile as writeFile16 } from "fs/promises";
+import { join as join45, resolve as resolve11 } from "path";
+import { Command as Command8, Option } from "commander";
 init_errors();
 init_config();
+init_next_step();
 init_ui();
 function initCommand() {
-  return new Command6("init").description("create a new brain, laid out and ready to write into").argument("<path>", "where the brain should live").option("--name <name>", "what to call it in the hub", "My brain").option(
+  return new Command8("init").description("create a new brain, laid out and ready to write into").argument("<path>", "where the brain should live").option(
+    "--name <name>",
+    "what to call it in the hub \u2014 for a brain in the old layout; the ten areas have no hub, and take the folder\u2019s name",
+    "My brain"
+  ).option(
     "--areas",
-    "the layout setup makes: ten fixed areas, each with a note on what goes in it"
-  ).option("--locale <ko|en>", "with --areas: the language of the area names (default en)").addOption(
+    "ten fixed areas, each with a note on what goes in it \u2014 already the default, except on a computer that keeps a brain in the old layout"
+  ).option(
+    "--locale <ko|en>",
+    "the language of the area names (default: this terminal\u2019s, ko or else en)"
+  ).addOption(
     new Option("--old-layout", "the old layout even on a computer that has none").hideHelp()
   ).action(
     async (path, opts) => {
-      if (opts.areas === true) {
-        const made = await createLocalAreasBrain(path, opts.locale ?? "en");
+      const oldLayout = opts.areas !== true && (opts.oldLayout === true || await keepsOldLayout(path, await loadConfig()));
+      if (!oldLayout) {
+        const made = await createLocalAreasBrain(path, opts.locale ?? brainLocaleHere());
         printDual({
           json: {
             brain: made.root,
@@ -30942,6 +31041,14 @@ function initCommand() {
           human: () => {
             printHuman(`Created a brain at \`${made.root}\`, in ten areas.
 `);
+            printHuman('It works now: `memgineering remember "<something worth keeping>"`');
+            if (opts.locale === void 0) {
+              printHuman(
+                c.gray(
+                  `The area names are in ${made.locale === "ko" ? "Korean" : "English"}, this terminal\u2019s language. For the other one, make it again in another empty folder with ${made.locale === "ko" ? "`--locale en`" : "`--locale ko`"}.`
+                )
+              );
+            }
             printHuman(
               c.gray("Setup goes on from here: `memgineering setup-state` says the next step.")
             );
@@ -30952,13 +31059,9 @@ function initCommand() {
       if (opts.locale !== void 0) {
         throw memgError(
           "invalid_input",
-          "`--locale` names the language of the ten areas, and goes with `--areas`",
+          "`--locale` names the language of the ten areas, and this computer keeps a brain in the old layout, where it goes with `--areas`",
           "Nothing was created. Run `memgineering init <path> --areas --locale <ko|en>`, or leave `--locale` out."
         );
-      }
-      if (opts.oldLayout !== true) {
-        const refusal4 = await oldInitRefusal(path, await loadConfig());
-        if (refusal4 !== null) throw refusal4;
       }
       const { root: canonicalRoot2, indexed } = await createBrain(path, opts.name);
       printDual({
@@ -30991,8 +31094,8 @@ function initCommand() {
   );
 }
 async function createBrain(path, name) {
-  const root = resolve10(path);
-  const existing = await readdir12(root).catch(() => null);
+  const root = resolve11(path);
+  const existing = await readdir15(root).catch(() => null);
   if (existing && existing.filter((e) => !e.startsWith(".")).length > 0) {
     throw memgError(
       "already_initialized",
@@ -31001,10 +31104,10 @@ async function createBrain(path, name) {
     );
   }
   await ensureHomeWritable();
-  await mkdir15(root, { recursive: true });
-  for (const dir of FOLDERS) await mkdir15(join33(root, dir), { recursive: true });
+  await mkdir21(root, { recursive: true });
+  for (const dir of FOLDERS) await mkdir21(join45(root, dir), { recursive: true });
   for (const [file, content] of Object.entries(files(name))) {
-    await writeFile14(join33(root, file), content, "utf8");
+    await writeFile16(join45(root, file), content, "utf8");
   }
   const canonicalRoot2 = await canonicalize(root);
   const adapter = await LocalFileReadAdapter.openVault(canonicalRoot2);
@@ -31027,8 +31130,8 @@ async function createLocalAreasBrain(path, locale) {
       `Nothing was created. Pass \`--locale\` as one of ${BRAIN_LOCALES.join(", ")} \u2014 the language the person reads.`
     );
   }
-  const root = resolve10(path);
-  const existing = await readdir12(root).catch(() => null);
+  const root = resolve11(path);
+  const existing = await readdir15(root).catch(() => null);
   if (existing && existing.filter((e) => !e.startsWith(".")).length > 0) {
     throw memgError(
       "already_initialized",
@@ -31037,7 +31140,7 @@ async function createLocalAreasBrain(path, locale) {
     );
   }
   await ensureHomeWritable();
-  await mkdir15(root, { recursive: true });
+  await mkdir21(root, { recursive: true });
   const canonicalRoot2 = await canonicalize(root);
   const { written } = await createNewLayoutBrain(canonicalRoot2, locale);
   const adapter = await LocalFileReadAdapter.openVault(canonicalRoot2);
@@ -31257,7 +31360,7 @@ init_cloud_brain();
 init_ui();
 init_shell_quote();
 function openCommand() {
-  return new Command7("open").description("open one memory, as deeply as you ask").argument("<ref>", "handle, id, path, or exact title").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").option(
+  return new Command9("open").description("open one memory, as deeply as you ask").argument("<ref>", "handle, id, path, or exact title").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").option(
     "--brain <name>",
     "read from one existing hosted brain by name or id, without changing the pointer"
   ).option("--detail <level>", "card | summary | chunks | full (default: card)").option("--section <name>", "one section (implies --detail chunks)").action(
@@ -31567,7 +31670,7 @@ function refTemplate(verb, handle, flags) {
 
 // src/commands/proposals.ts
 init_src3();
-import { Command as Command10 } from "commander";
+import { Command as Command12 } from "commander";
 init_brand();
 init_errors();
 init_cloud_brain();
@@ -31577,8 +31680,8 @@ init_ui();
 
 // src/commands/revise.ts
 init_src3();
-import { readFile as readFile34 } from "fs/promises";
-import { Command as Command9 } from "commander";
+import { readFile as readFile42 } from "fs/promises";
+import { Command as Command11 } from "commander";
 init_errors();
 init_ledger();
 init_lock();
@@ -31766,7 +31869,8 @@ init_ui();
 init_shell_quote();
 
 // src/commands/remember.ts
-import { Command as Command8 } from "commander";
+import { Command as Command10 } from "commander";
+init_deny();
 init_src3();
 init_errors();
 init_ids();
@@ -31776,13 +31880,13 @@ init_atomic();
 init_brand();
 init_errors();
 init_api_client();
-import { mkdir as mkdir16, readFile as readFile32 } from "fs/promises";
-import { dirname as dirname14, join as join34 } from "path";
+import { mkdir as mkdir22, readFile as readFile40 } from "fs/promises";
+import { dirname as dirname18, join as join46 } from "path";
 var RECORDING_FACTS_TTL_MS = 10 * 60 * 1e3;
-var cachePath = () => join34(brandHome(), "recording-cache.json");
+var cachePath = () => join46(brandHome(), "recording-cache.json");
 async function readCache2() {
   try {
-    const parsed = JSON.parse(await readFile32(cachePath(), "utf8"));
+    const parsed = JSON.parse(await readFile40(cachePath(), "utf8"));
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
@@ -31791,7 +31895,7 @@ async function readCache2() {
 async function writeCache2(update) {
   try {
     const next = update(await readCache2());
-    await mkdir16(dirname14(cachePath()), { recursive: true, mode: 448 });
+    await mkdir22(dirname18(cachePath()), { recursive: true, mode: 448 });
     await writeThenRename(cachePath(), `${JSON.stringify(next)}
 `);
   } catch {
@@ -31918,8 +32022,8 @@ function fromCache(entry2) {
 // src/lib/conversation/recording-rules.ts
 init_src3();
 import { realpathSync as realpathSync3 } from "fs";
-import { homedir as homedir6 } from "os";
-import { isAbsolute as isAbsolute3, resolve as resolve11 } from "path";
+import { homedir as homedir7 } from "os";
+import { isAbsolute as isAbsolute6, resolve as resolve12 } from "path";
 init_cloud_brain();
 
 // src/lib/conversation/recording-off.ts
@@ -31927,21 +32031,21 @@ init_src3();
 init_atomic();
 init_brand();
 init_ids();
-import { mkdir as mkdir17, readdir as readdir13, readFile as readFile33, rm as rm12, stat as stat10 } from "fs/promises";
-import { join as join35 } from "path";
-import { z as z38 } from "zod";
-var MarkSchema = z38.object({
-  session_id: z38.string().nullable(),
+import { mkdir as mkdir23, readdir as readdir16, readFile as readFile41, rm as rm14, stat as stat15 } from "fs/promises";
+import { join as join47 } from "path";
+import { z as z40 } from "zod";
+var MarkSchema = z40.object({
+  session_id: z40.string().nullable(),
   /** The host the session id came from, when it came from one. */
-  tool: z38.string().nullable(),
-  folder: z38.string(),
-  at: z38.string().refine((at2) => Number.isFinite(Date.parse(at2)), "not a date")
+  tool: z40.string().nullable(),
+  folder: z40.string(),
+  at: z40.string().refine((at2) => Number.isFinite(Date.parse(at2)), "not a date")
 });
 var MARK_DAYS = 30;
-var DAY_MS3 = 864e5;
+var DAY_MS4 = 864e5;
 var UNKNOWN_START_WINDOW_MS = 12 * 60 * 60 * 1e3;
 function recordingOffDir() {
-  return join35(brandHome(), "recording-off");
+  return join47(brandHome(), "recording-off");
 }
 function sessionFromEnvironment(env = process.env) {
   const claude = env["CLAUDE_CODE_SESSION_ID"]?.trim();
@@ -31957,8 +32061,8 @@ async function markRecordingOff(input) {
     folder: input.folder,
     at: (input.now ?? /* @__PURE__ */ new Date()).toISOString()
   };
-  await mkdir17(recordingOffDir(), { recursive: true, mode: 448 });
-  await writeThenRename(join35(recordingOffDir(), `${newId()}.json`), `${JSON.stringify(mark)}
+  await mkdir23(recordingOffDir(), { recursive: true, mode: 448 });
+  await writeThenRename(join47(recordingOffDir(), `${newId()}.json`), `${JSON.stringify(mark)}
 `);
   return mark;
 }
@@ -31985,23 +32089,23 @@ async function readMarks(now) {
   const unreadable3 = [];
   let names;
   try {
-    names = await readdir13(recordingOffDir());
+    names = await readdir16(recordingOffDir());
   } catch (err) {
     if (!isGone(err))
       unreadable3.push({ unreadable: recordingOffDir(), why: reason(err), at: null });
     return { marks, unreadable: unreadable3 };
   }
-  const cutoff = now.getTime() - MARK_DAYS * DAY_MS3;
+  const cutoff = now.getTime() - MARK_DAYS * DAY_MS4;
   for (const name of names.filter((n) => n.endsWith(".json"))) {
-    const path = join35(recordingOffDir(), name);
+    const path = join47(recordingOffDir(), name);
     let at2;
     try {
-      const mark = MarkSchema.parse(JSON.parse(await readFile33(path, "utf8")));
+      const mark = MarkSchema.parse(JSON.parse(await readFile41(path, "utf8")));
       at2 = Date.parse(mark.at);
       if (at2 > cutoff) marks.push(mark);
     } catch (err) {
       try {
-        at2 = (await stat10(path)).mtimeMs;
+        at2 = (await stat15(path)).mtimeMs;
       } catch (statErr) {
         if (!isGone(statErr)) unreadable3.push({ unreadable: path, why: reason(statErr), at: null });
         continue;
@@ -32010,25 +32114,25 @@ async function readMarks(now) {
         unreadable3.push({ unreadable: path, why: reason(err), at: new Date(at2).toISOString() });
       }
     }
-    if (at2 <= cutoff) await rm12(path, { force: true }).catch(() => void 0);
+    if (at2 <= cutoff) await rm14(path, { force: true }).catch(() => void 0);
   }
   return { marks, unreadable: unreadable3 };
 }
 
 // src/lib/conversation/recording-rules.ts
 function absoluteFolder(folder) {
-  return resolve11(folder && folder.trim() !== "" ? folder : process.cwd());
+  return resolve12(folder && folder.trim() !== "" ? folder : process.cwd());
 }
 function homeFolder() {
-  return homedir6();
+  return homedir7();
 }
 async function localExcludedFolders(root) {
   return excludedFoldersOf(await readLocalSettings(root)) ?? "unreadable";
 }
 var FROM_HOME = /^~(?=$|[\\/])/;
-function realFolder(path) {
+function realFolder2(path) {
   const from = path.replace(FROM_HOME, () => homeFolder());
-  if (!isAbsolute3(from)) return null;
+  if (!isAbsolute6(from)) return null;
   for (const candidate of /* @__PURE__ */ new Set([from, withoutInvisibleInNames(from)])) {
     try {
       return realpathSync3.native(candidate);
@@ -32038,7 +32142,7 @@ function realFolder(path) {
   return null;
 }
 function spellingsOf(folder) {
-  const real = realFolder(folder);
+  const real = realFolder2(folder);
   return real === null || real === folder ? [folder] : [folder, real];
 }
 function excludedEntryFor(folder, excluded) {
@@ -32112,8 +32216,8 @@ init_cloud_brain();
 init_config();
 init_credentials();
 init_archive();
-import { stat as stat11 } from "fs/promises";
-import { basename as basename6 } from "path";
+import { stat as stat16 } from "fs/promises";
+import { basename as basename8 } from "path";
 init_shell_quote();
 async function listOldBrains(signedIn) {
   const account = [];
@@ -32159,7 +32263,7 @@ async function listOldBrains(signedIn) {
     const archive = await folderArchiveOf(linked.root);
     folders.push({
       path: linked.root,
-      name: basename6(linked.root),
+      name: basename8(linked.root),
       archived: archive !== null,
       moved_into: archive?.movedInto ?? null
     });
@@ -32257,7 +32361,7 @@ async function movedIntoTarget(root, archive, opts = {}) {
     }
     return { kind: "cloud", brainId: into.brain_id, name: into.name, apiUrl: into.api_url };
   }
-  const here = await stat11(into.root).then(
+  const here = await stat16(into.root).then(
     (s) => s.isDirectory(),
     () => false
   );
@@ -32282,28 +32386,29 @@ async function movedIntoTarget(root, archive, opts = {}) {
 
 // src/commands/remember.ts
 init_cloud_brain();
+init_shell_quote();
 
 // src/lib/guard-fast.ts
 init_brand();
-import { randomUUID as randomUUID5 } from "crypto";
-import { mkdir as mkdir18, readdir as readdir14, rename as rename5, stat as stat12, unlink as unlink6, utimes as utimes2, writeFile as writeFile15 } from "fs/promises";
-import { join as join36 } from "path";
-var fastDir = () => join36(brandHome(), "guard", "fast");
+import { randomUUID as randomUUID6 } from "crypto";
+import { mkdir as mkdir24, readdir as readdir17, rename as rename7, stat as stat17, unlink as unlink7, utimes as utimes2, writeFile as writeFile17 } from "fs/promises";
+import { join as join48 } from "path";
+var fastDir = () => join48(brandHome(), "guard", "fast");
 var EMPTY_TTL_S = 120;
 var SESSION_ID = /^[A-Za-z0-9-]{1,128}$/;
 var EMPTY_MARK = /^(.+)\.empty\.(\d+)$/;
 var RULES_CHANGED = ".rules-changed";
 var TMP_PREFIX = ".tmp-";
 async function place(name, asOfMs) {
-  await mkdir18(fastDir(), { recursive: true, mode: 448 });
-  const tmp = join36(fastDir(), `${TMP_PREFIX}${process.pid}-${randomUUID5()}`);
+  await mkdir24(fastDir(), { recursive: true, mode: 448 });
+  const tmp = join48(fastDir(), `${TMP_PREFIX}${process.pid}-${randomUUID6()}`);
   try {
-    await writeFile15(tmp, "", { mode: 384 });
+    await writeFile17(tmp, "", { mode: 384 });
     const dated = (asOfMs - 1e3) / 1e3;
     await utimes2(tmp, dated, dated);
-    await rename5(tmp, join36(fastDir(), name));
+    await rename7(tmp, join48(fastDir(), name));
   } catch (err) {
-    await unlink6(tmp).catch(() => void 0);
+    await unlink7(tmp).catch(() => void 0);
     throw err;
   }
 }
@@ -32315,31 +32420,31 @@ async function markEmpty(sessionId, asOfMs) {
   if (!SESSION_ID.test(sessionId)) return;
   const until = Math.floor(asOfMs / 1e3) + EMPTY_TTL_S;
   await place(`${sessionId}.empty.${until}`, asOfMs).catch(() => void 0);
-  await unlink6(join36(fastDir(), sessionId)).catch(() => void 0);
+  await unlink7(join48(fastDir(), sessionId)).catch(() => void 0);
 }
 async function forgetEmptyChecks() {
-  await mkdir18(fastDir(), { recursive: true, mode: 448 }).then(() => writeFile15(join36(fastDir(), RULES_CHANGED), "", { mode: 384 })).catch(() => void 0);
-  const names = await readdir14(fastDir()).catch(() => []);
+  await mkdir24(fastDir(), { recursive: true, mode: 448 }).then(() => writeFile17(join48(fastDir(), RULES_CHANGED), "", { mode: 384 })).catch(() => void 0);
+  const names = await readdir17(fastDir()).catch(() => []);
   await Promise.all(
-    names.filter((name) => EMPTY_MARK.test(name)).map((name) => unlink6(join36(fastDir(), name)).catch(() => void 0))
+    names.filter((name) => EMPTY_MARK.test(name)).map((name) => unlink7(join48(fastDir(), name)).catch(() => void 0))
   );
 }
 var SERVED_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
 var TMP_TTL_MS = 60 * 1e3;
 async function pruneFast(nowMs = Date.now()) {
-  const names = await readdir14(fastDir()).catch(() => []);
+  const names = await readdir17(fastDir()).catch(() => []);
   const nowS = Math.floor(nowMs / 1e3);
   await Promise.all(
     names.map(async (name) => {
-      const path = join36(fastDir(), name);
+      const path = join48(fastDir(), name);
       const empty = EMPTY_MARK.exec(name);
       if (empty) {
-        if (Number(empty[2]) <= nowS) await unlink6(path).catch(() => void 0);
+        if (Number(empty[2]) <= nowS) await unlink7(path).catch(() => void 0);
         return;
       }
-      const info = await stat12(path).catch(() => null);
+      const info = await stat17(path).catch(() => null);
       const ttl = name.startsWith(TMP_PREFIX) ? TMP_TTL_MS : SERVED_TTL_MS;
-      if (info && nowMs - info.mtimeMs > ttl) await unlink6(path).catch(() => void 0);
+      if (info && nowMs - info.mtimeMs > ttl) await unlink7(path).catch(() => void 0);
     })
   );
 }
@@ -32348,7 +32453,7 @@ async function pruneFast(nowMs = Date.now()) {
 init_ui();
 function rememberCommand() {
   const said2 = { scope: false, noScope: false };
-  return new Command8("remember").description("write something down now, with no approval step").argument("<text>", "what to remember").option("--vault <path>", "which brain to write to").option("--local", "write to the brain on this machine, even when signed in to a hosted one").option("--scope <scope>", "what this is about \u2014 a project, an area").option(
+  return new Command10("remember").description("write something down now, with no approval step").argument("<text>", "what to remember").option("--vault <path>", "which brain to write to").option("--local", "write to the brain on this machine, even when signed in to a hosted one").option("--scope <scope>", "what this is about \u2014 a project, an area").option(
     "--no-scope",
     "do not stamp the project this folder belongs to \u2014 for a note that holds everywhere"
   ).on("option:scope", () => {
@@ -32474,7 +32579,23 @@ ${told.hint}`
         });
         return;
       }
-      if (target.kind === "local" && (await brainLayoutOf(target.brain.root)).kind === "new") {
+      const newLayoutHere = target.kind === "local" ? (await brainLayoutOf(target.brain.root)).kind === "new" : accountSettings?.layoutVersion === 2;
+      if (newLayoutHere && unsupported.length === 1 && opts.rule === true) {
+        await rememberAsRule(
+          {
+            body,
+            reason: opts.reason,
+            dictated: opts.dictated === true,
+            confirmed: opts.confirmed === true
+          },
+          {
+            ...opts.local === void 0 ? {} : { local: opts.local },
+            ...opts.vault === void 0 ? {} : { vault: opts.vault }
+          }
+        );
+        return;
+      }
+      if (target.kind === "local" && newLayoutHere) {
         await rememberInNewLayout(target.brain.root, {
           body,
           rationale,
@@ -32822,6 +32943,69 @@ async function saveToAccountBrain(target, args) {
   });
   return true;
 }
+var RULE_NAME_CHARS = 40;
+function ruleNoteName(text, attempt = 0) {
+  const line2 = (text.split("\n").find((l) => l.trim() !== "") ?? "").replace(/[\\/:*?"<>|#^[\]`{}]+/g, " ").replace(/\s+/g, " ").trim();
+  const chars = [...line2];
+  const cut2 = chars.slice(0, RULE_NAME_CHARS).join("");
+  const lastSpace = cut2.lastIndexOf(" ");
+  const words = chars.length > RULE_NAME_CHARS && lastSpace > RULE_NAME_CHARS / 2 ? cut2.slice(0, lastSpace) : cut2;
+  const opening = words.replace(/^[.\s]+|[.\s]+$/g, "");
+  const mark = hashContent(text.trim()).slice(0, 8);
+  const numbered = (from) => attempt >= from ? ` ${attempt - from + 2}` : "";
+  const name = attempt === 0 ? opening : `${opening} ${mark}${numbered(2)}`;
+  const path = `${areaFolderName("ai-rules", "en")}/${name}.md`;
+  return opening === "" || !isNoteWritePath(path) || isNeverStoreNote(path) || sensitiveNameTerm(path) !== null ? `Rule ${mark}${numbered(1)}.md` : `${name}.md`;
+}
+async function rememberAsRule(args, target) {
+  const written = await runWriteRule(
+    args.body,
+    {
+      nameOf: (attempt) => ruleNoteName(args.body, attempt),
+      by: args.dictated ? "person" : "ai",
+      confirmed: args.confirmed,
+      ...args.reason === void 0 ? {} : { reason: args.reason }
+    },
+    target
+  );
+  const again = written.done === "already_there";
+  const project = await projectOf().then(
+    (p) => p.name,
+    () => null
+  );
+  const only = project === null ? null : printedCommand(["memgineering", "rescope"], [written.path], ["--scope", project]);
+  const hint = (again ? [
+    "This rule was already saved, word for word, and binds everywhere: nothing was written.",
+    ...written.source === null ? ["Whose words it is recorded as did not change either."] : []
+  ] : [
+    "It binds everywhere from now on. `memgineering undo` takes it back.",
+    ...only === null ? [] : [`For this project only: ${codeSpan(only)}.`],
+    ...args.dictated ? [] : [
+      "Kept as your own text; when the person said it, take it back with `memgineering undo` and save it with `--dictated`, so it is kept as theirs."
+    ]
+  ]).join(" ");
+  printDual({
+    json: {
+      saved: true,
+      rule: true,
+      path: written.path,
+      created: written.done === "created",
+      done: written.done,
+      source: written.source,
+      scope: null,
+      ...written.damaged_record === void 0 ? {} : { damaged_record: written.damaged_record },
+      hint
+    },
+    human: () => {
+      printHuman(
+        `${again ? "Already a rule" : "Saved as a rule"} \u2014 \`${oneLine(written.path, WIDTH.path)}\``
+      );
+      if (written.damaged_record)
+        printHuman(c.yellow(oneLine(written.damaged_record.notice, WIDTH.text * 4)));
+      printHuman(c.gray(`  ${hint}`));
+    }
+  });
+}
 function unsupportedInNewLayout(flags) {
   const rule = flags.includes("--rule");
   const neverStore = flags.includes("--never-store");
@@ -33092,7 +33276,7 @@ function yamlString(value) {
 // src/commands/revise.ts
 function reviseCommand() {
   const said2 = { action: false };
-  return new Command9("revise").description("change a memory's conclusion, and record how to undo it").argument("<ref>", "handle, id, path, or exact title").option("--claim <text>", "what is now true").option("--summary <text>", "the one line recall will show (defaults to the claim)").option("--title <text>", "the heading recall shows above it (unchanged when omitted)").option(
+  return new Command11("revise").description("change a memory's conclusion, and record how to undo it").argument("<ref>", "handle, id, path, or exact title").option("--claim <text>", "what is now true").option("--summary <text>", "the one line recall will show (defaults to the claim)").option("--title <text>", "the heading recall shows above it (unchanged when omitted)").option(
     "--valid-from <iso>",
     "when this became true (defaults: supersede = now, otherwise unchanged)"
   ).option("--action <kind>", "reinforce | supersede | conflict", "supersede").on("option:action", () => {
@@ -33695,7 +33879,7 @@ function ruleJson(outcome) {
     ...outcome.unchecked === true ? { rule_words_unchecked: { hint: RULE_WORDS_UNCHECKED_HINT } } : {}
   };
 }
-var linesOf2 = (words) => words.split("\n").filter((l) => l.trim() !== "").length;
+var linesOf3 = (words) => words.split("\n").filter((l) => l.trim() !== "").length;
 async function localRuleWords(adapter, root, before, written) {
   if (written.claim === void 0 && written.summary === void 0) return {};
   try {
@@ -33714,7 +33898,7 @@ async function localRuleWords(adapter, root, before, written) {
     return {
       unchanged: {
         words: oneLine(words, WIDTH.text),
-        hint: rewordHint(before.path, layout, linesOf2(words))
+        hint: rewordHint(before.path, layout, linesOf3(words))
       }
     };
   } catch {
@@ -33786,7 +33970,7 @@ async function readInput(source) {
     process.stdin.on("data", (chunk) => buf += chunk);
     process.stdin.on("end", () => resolve23(buf));
     process.stdin.on("error", reject);
-  }) : await readFile34(source, "utf8").catch(() => source);
+  }) : await readFile42(source, "utf8").catch(() => source);
   try {
     return JSON.parse(raw);
   } catch {
@@ -33801,7 +33985,7 @@ async function readInput(source) {
 // src/commands/proposals.ts
 init_shell_quote();
 function proposalsCommand() {
-  const cmd = new Command10("proposals").description("review changes waiting for approval \u2014 list, approve, reject, rebase").option("--all", "include the ones already decided or expired").option("--vault <path>", "which brain to look at").option("--local", "use the brain on this machine, even when signed in to a hosted one").action(async (opts) => {
+  const cmd = new Command12("proposals").description("review changes waiting for approval \u2014 list, approve, reject, rebase").option("--all", "include the ones already decided or expired").option("--vault <path>", "which brain to look at").option("--local", "use the brain on this machine, even when signed in to a hosted one").action(async (opts) => {
     const where = await whichBrain(opts);
     const listed = where.kind === "cloud" ? await cloudProposals(
       await openCloudBrain(where),
@@ -33893,7 +34077,7 @@ function renderSummary(p) {
   return lines2.join("\n");
 }
 function decisionCommand(decision) {
-  const command = new Command10(decision).description(
+  const command = new Command12(decision).description(
     decision === "approve" ? "apply a proposal to the note \u2014 recorded in the ledger, reversible with undo" : "decline a proposal; the note is not touched"
   ).argument("<id>", "proposal id, or enough of it to be unambiguous").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the proposal belongs to").option("--local", "use the brain on this machine, even when signed in to a hosted one");
   if (decision === "approve") command.option("--confirmed", CONFIRMED_HELP);
@@ -34057,7 +34241,7 @@ function renderRejection(id, state, target) {
   });
 }
 function rebaseCommand() {
-  return new Command10("rebase").description("recompute a stale proposal against the note as it is now").argument("<id>", "proposal id, or enough of it to be unambiguous").option("--vault <path>", "which brain the proposal belongs to").option("--local", "use the brain on this machine, even when signed in to a hosted one").action(async (id, opts, cmd) => {
+  return new Command12("rebase").description("recompute a stale proposal against the note as it is now").argument("<id>", "proposal id, or enough of it to be unambiguous").option("--vault <path>", "which brain the proposal belongs to").option("--local", "use the brain on this machine, even when signed in to a hosted one").action(async (id, opts, cmd) => {
     const merged2 = { ...cmd.parent?.opts() ?? {}, ...opts };
     const where = await whichBrain(merged2);
     if (where.kind === "cloud") {
@@ -34199,7 +34383,7 @@ async function listLocally(root, all) {
 // src/commands/consolidate.ts
 init_shell_quote();
 function consolidateCommand() {
-  return new Command11("consolidate").description("find memories worth merging or reclassifying \u2014 reads only, writes nothing").option("--limit <n>", "how many candidates to return (default 50)").option("--vault <path>", "which brain to look at").option("--local", "use the brain on this machine, even when signed in to a hosted one").addHelpText(
+  return new Command13("consolidate").description("find memories worth merging or reclassifying \u2014 reads only, writes nothing").option("--limit <n>", "how many candidates to return (default 50)").option("--vault <path>", "which brain to look at").option("--local", "use the brain on this machine, even when signed in to a hosted one").addHelpText(
     "after",
     [
       "",
@@ -34336,7 +34520,7 @@ function renderCandidate(candidate) {
   return lines2.join("\n");
 }
 function proposeCommand() {
-  return new Command11("propose").description("draft a change to a memory for approval \u2014 writes no note").argument("<action>", "supersede | reinforce | conflict | retire | unretire | reclassify").option("--memory <id>", "the memory this changes").option("--claim <text>", "what is now true (required except for retire/unretire/reclassify)").option("--summary <text>", "the one line recall shows (defaults to the claim)").option("--title <text>", "the heading recall shows above it (unchanged when omitted)").option("--kind <kind>", `for reclassify: ${MemoryKindSchema.options.join(" | ")}`).option("--supersedes <ids...>", "memories this one replaces \u2014 the winning half of a merge").option("--contradicts <ids...>", "memories this disagrees with").option("--reason <text>", "why this change is right \u2014 the approver reads it").option("--excerpt <text>", "the passage from the note that justifies it").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").addHelpText(
+  return new Command13("propose").description("draft a change to a memory for approval \u2014 writes no note").argument("<action>", "supersede | reinforce | conflict | retire | unretire | reclassify").option("--memory <id>", "the memory this changes").option("--claim <text>", "what is now true (required except for retire/unretire/reclassify)").option("--summary <text>", "the one line recall shows (defaults to the claim)").option("--title <text>", "the heading recall shows above it (unchanged when omitted)").option("--kind <kind>", `for reclassify: ${MemoryKindSchema.options.join(" | ")}`).option("--supersedes <ids...>", "memories this one replaces \u2014 the winning half of a merge").option("--contradicts <ids...>", "memories this disagrees with").option("--reason <text>", "why this change is right \u2014 the approver reads it").option("--excerpt <text>", "the passage from the note that justifies it").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").addHelpText(
     "after",
     [
       "",
@@ -34662,7 +34846,7 @@ init_errors();
 init_api_client();
 init_config();
 init_cloud_brain();
-import { Command as Command12 } from "commander";
+import { Command as Command14 } from "commander";
 
 // src/lib/cloud-pointer.ts
 init_config();
@@ -34852,7 +35036,7 @@ init_shell_quote();
 var NAME_WIDTH = 48;
 var BASE_COUNT = SCAFFOLD_PATHS.filter((path) => path.startsWith("01_BASE/")).length;
 function createCommand() {
-  return new Command12("create").description("make a new hosted brain on your account and point this machine at it").argument("<name>", "what to call it").option("--user <what to call them>", "what to call the person this brain belongs to").option("--language <language>", "the language answers should come back in").option("--about <one line>", "one line: who they are and what they work on").option("--dry-run", "say what would be written and send nothing").option(
+  return new Command14("create").description("make a new hosted brain on your account and point this machine at it").argument("<name>", "what to call it").option("--user <what to call them>", "what to call the person this brain belongs to").option("--language <language>", "the language answers should come back in").option("--about <one line>", "one line: who they are and what they work on").option("--dry-run", "say what would be written and send nothing").option(
     "--areas",
     "the layout setup makes: ten fixed areas, each with a note on what goes in it"
   ).option("--locale <ko|en>", "with --areas: the language of the area names (default en)").addHelpText(
@@ -35116,12 +35300,12 @@ This machine now reads \u201C${shown}\u201D.
 init_errors();
 init_api_client();
 init_cloud_brain();
-import { Command as Command13 } from "commander";
+import { Command as Command15 } from "commander";
 init_config();
 init_shell_quote();
 init_ui();
 function renameCommand() {
-  return new Command13("rename").description("change what a hosted brain is called, in place").argument("<new-name>", "what to call it instead").option("--brain <name>", "which hosted brain to rename, by its name or id").option("--dry-run", "say what would be renamed and send nothing").option("--confirmed", CONFIRMED_HELP).addHelpText(
+  return new Command15("rename").description("change what a hosted brain is called, in place").argument("<new-name>", "what to call it instead").option("--brain <name>", "which hosted brain to rename, by its name or id").option("--dry-run", "say what would be renamed and send nothing").option("--confirmed", CONFIRMED_HELP).addHelpText(
     "after",
     "\nRenames the brain this machine reads unless `--brain` names another one.\nNothing is uploaded, downloaded or deleted: the notes, the history and every\npointer at this brain resolve by id, so only the label changes."
   ).action(async (rawName, opts) => {
@@ -35368,42 +35552,42 @@ function nextStep3(renamed) {
 }
 
 // src/commands/delete-account.ts
-import { Command as Command14 } from "commander";
-import prompts from "prompts";
+import { Command as Command16 } from "commander";
+import prompts3 from "prompts";
 init_errors();
 init_api_client();
 
 // src/lib/account-deletion-marker.ts
 init_atomic();
 init_brand();
-import { mkdir as mkdir19, readFile as readFile35, stat as stat13, unlink as unlink7 } from "fs/promises";
-import { join as join37 } from "path";
-import { z as z39 } from "zod";
-var SideSchema = z39.object({
-  api_url: z39.string().min(1),
+import { mkdir as mkdir25, readFile as readFile43, stat as stat18, unlink as unlink8 } from "fs/promises";
+import { join as join49 } from "path";
+import { z as z41 } from "zod";
+var SideSchema = z41.object({
+  api_url: z41.string().min(1),
   /** When the delete request was sent — set before it goes, so a lost answer is visible. */
-  requested_at: z39.string().min(1).nullable().default(null),
+  requested_at: z41.string().min(1).nullable().default(null),
   /** When the server confirmed it. Null while that side is still to do. */
-  deleted_at: z39.string().min(1).nullable().default(null)
+  deleted_at: z41.string().min(1).nullable().default(null)
 });
-var MarkerSchema2 = z39.object({
-  version: z39.literal(1),
-  started_at: z39.string().min(1),
+var MarkerSchema2 = z41.object({
+  version: z41.literal(1),
+  started_at: z41.string().min(1),
   /** How the two accounts were matched before anything was deleted. */
-  matched_by: z39.enum(["email", "federation"]),
-  brain: SideSchema.extend({ account_id: z39.string().min(1) }),
+  matched_by: z41.enum(["email", "federation"]),
+  brain: SideSchema.extend({ account_id: z41.string().min(1) }),
   registry: SideSchema.extend({
-    user_id: z39.string().min(1),
-    username: z39.string().min(1)
+    user_id: z41.string().min(1),
+    username: z41.string().min(1)
   })
 });
 function accountDeletionMarkerPath() {
-  return join37(brandHome(), "delete-account.json");
+  return join49(brandHome(), "delete-account.json");
 }
 async function readAccountDeletionMarker() {
   try {
     const parsed = MarkerSchema2.safeParse(
-      JSON.parse(await readFile35(accountDeletionMarkerPath(), "utf8"))
+      JSON.parse(await readFile43(accountDeletionMarkerPath(), "utf8"))
     );
     return parsed.success ? parsed.data : null;
   } catch {
@@ -35411,18 +35595,18 @@ async function readAccountDeletionMarker() {
   }
 }
 async function accountDeletionMarkerExists() {
-  return stat13(accountDeletionMarkerPath()).then(
+  return stat18(accountDeletionMarkerPath()).then(
     () => true,
     () => false
   );
 }
 async function saveAccountDeletionMarker(marker) {
-  await mkdir19(brandHome(), { recursive: true });
+  await mkdir25(brandHome(), { recursive: true });
   await writeThenRename(accountDeletionMarkerPath(), `${JSON.stringify(marker, null, 2)}
 `);
 }
 async function clearAccountDeletionMarker() {
-  await unlink7(accountDeletionMarkerPath()).catch(() => void 0);
+  await unlink8(accountDeletionMarkerPath()).catch(() => void 0);
 }
 
 // src/commands/delete-account.ts
@@ -35600,7 +35784,7 @@ init_ui();
 var DELETE_ACCOUNT_PHRASE = "delete my account";
 var SUPPORT_ADDRESS = "support@memgineering.com";
 function deleteAccountCommand() {
-  return new Command14("delete-account").description("delete your hosted brain account and your registry account, for good").option(
+  return new Command16("delete-account").description("delete your hosted brain account and your registry account, for good").option(
     "--confirm <phrase>",
     `the sentence "${DELETE_ACCOUNT_PHRASE}", typed exactly, authorising the deletion`
   ).addHelpText(
@@ -35970,7 +36154,7 @@ async function retypeThePhrase(args) {
       "\n  None of this comes back. The registry account is renamed deleted-\u2026; published\n  packages stay at their existing addresses. Folders on this disk are not\n  touched. Signing in again later makes a new, empty account."
     )
   );
-  const { typed } = await prompts({
+  const { typed } = await prompts3({
     type: "text",
     name: "typed",
     message: `Type "${DELETE_ACCOUNT_PHRASE}" to delete both accounts`
@@ -36099,10 +36283,10 @@ init_api_client();
 init_cloud_brain();
 init_config();
 init_ui();
-import { Command as Command15 } from "commander";
-import prompts2 from "prompts";
+import { Command as Command17 } from "commander";
+import prompts4 from "prompts";
 function deleteBrainCommand() {
-  return new Command15("delete-brain").description("delete a hosted brain and everything in it, for good").argument("<name-or-id>", "which hosted brain to delete, by its name or id").option("--confirm <exact-name>", "the brain\u2019s name, typed exactly, authorising the deletion").option("--confirmed", CONFIRMED_HELP).addHelpText(
+  return new Command17("delete-brain").description("delete a hosted brain and everything in it, for good").argument("<name-or-id>", "which hosted brain to delete, by its name or id").option("--confirm <exact-name>", "the brain\u2019s name, typed exactly, authorising the deletion").option("--confirmed", CONFIRMED_HELP).addHelpText(
     "after",
     "\nIrreversible, and server-side: the brain, every note in it, its ledger and its\nmeasurements. `memgineering unlink --brain` is the other thing \u2014 it only stops\nthis machine reading a brain and deletes nothing. Run this ONLY when the person\nhas explicitly asked for this brain to be deleted, and pass --confirm with the\nexact name. A wrongly-named brain is a rename, not a delete."
   ).action(async (named2, opts) => {
@@ -36269,7 +36453,7 @@ Delete \u201C${oneLine(target.name, WIDTH.title)}\u201D?`));
       "\n  `memgineering unlink --brain` is the other thing: it stops this machine\n  reading a brain and deletes nothing. A wrongly-named brain is a rename."
     )
   );
-  const { typed } = await prompts2({
+  const { typed } = await prompts4({
     type: "text",
     name: "typed",
     message: "Type the brain\u2019s name exactly to delete it"
@@ -36303,20 +36487,20 @@ async function deleteCloudBrain(args) {
 
 // src/commands/curation.ts
 init_src3();
-import { stat as stat14 } from "fs/promises";
-import { resolve as resolve12 } from "path";
-import { Command as Command17 } from "commander";
+import { stat as stat19 } from "fs/promises";
+import { resolve as resolve13 } from "path";
+import { Command as Command19 } from "commander";
 
 // ../../packages/storage-adapter/src/local-file/ignore-file.ts
 init_atomic();
 init_exclude();
-import { createHash as createHash12 } from "crypto";
-import { readFile as readFile36 } from "fs/promises";
+import { createHash as createHash15 } from "crypto";
+import { readFile as readFile44 } from "fs/promises";
 var FILE = ".memgignore";
-var hashOf = (content) => createHash12("sha256").update(Buffer.from(content, "utf8")).digest("hex");
+var hashOf = (content) => createHash15("sha256").update(Buffer.from(content, "utf8")).digest("hex");
 async function readIgnoreFileState(root) {
   try {
-    const content = await readFile36(resolveInside(root, FILE), "utf8");
+    const content = await readFile44(resolveInside(root, FILE), "utf8");
     return { content, exists: true, hash: hashOf(content) };
   } catch (err) {
     if (err?.code === "ENOENT") {
@@ -36406,10 +36590,10 @@ init_cloud_brain();
 init_ui();
 
 // src/commands/link.ts
-import { readFile as readFile37 } from "fs/promises";
-import { join as join38 } from "path";
-import { Command as Command16, Option as Option2 } from "commander";
-import prompts3 from "prompts";
+import { readFile as readFile45 } from "fs/promises";
+import { join as join50 } from "path";
+import { Command as Command18, Option as Option2 } from "commander";
+import prompts5 from "prompts";
 init_src3();
 init_errors();
 init_config();
@@ -36437,7 +36621,7 @@ function spreadAcrossFolders(rows, max) {
   return picked;
 }
 function linkCommand() {
-  return new Command16("link").description(
+  return new Command18("link").description(
     "read a notes folder as a brain in the old layout \u2014 only where one is linked already; new setups bring notes in with `setup`"
   ).argument("<path>", "path to the notes folder").option("--yes", "skip the confirmation").option("--dry-run", "show exactly what would be stored, then stop").option(
     "--observations <dir>",
@@ -36630,7 +36814,7 @@ async function recordLink(adapter, observationsDir) {
 }
 async function refuseSilentRules(path, denied, excluded, unsupported) {
   const denyEntries = (await LocalFileReadAdapter.readDenyFile(path, ".memgdeny")).entries;
-  const rawDenyLines = await readFile37(join38(path, ".memgdeny"), "utf8").then(
+  const rawDenyLines = await readFile45(join50(path, ".memgdeny"), "utf8").then(
     (t) => t.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !l.startsWith("#"))
   ).catch(() => []);
   const asWritten2 = (folded) => rawDenyLines.find(
@@ -36776,7 +36960,7 @@ Brain: ${root}`));
       "\n  This tool writes into your notes without asking each time \u2014 new\n  observations, and changes to the memory block of a note. Every one is\n  recorded and reversible:  memgineering log  \xB7  memgineering undo"
     )
   );
-  const { ok } = await prompts3({
+  const { ok } = await prompts5({
     type: "confirm",
     name: "ok",
     message: "Build the index for this folder?",
@@ -36788,7 +36972,7 @@ Brain: ${root}`));
 // src/commands/curation.ts
 init_shell_quote();
 function lifecycleCommand(action) {
-  return new Command17(action).description(
+  return new Command19(action).description(
     action === "retire" ? "mark a memory as no longer current \u2014 the note itself is not changed" : "mark a retired memory as current again"
   ).argument("<ref>", "handle, id, path, or exact title").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").option("--confirmed", CONFIRMED_HELP).action(async (ref2, opts) => {
     const where = await resolveTarget({
@@ -36881,7 +37065,7 @@ async function lifecycleLocal(vault, action, ref2, reason2, confirmed = false) {
   return { entry: entry2, record };
 }
 function ignoreCommand(mode) {
-  return new Command17(mode).description(
+  return new Command19(mode).description(
     mode === "exclude" ? "stop reading a note entirely \u2014 the note itself is not changed" : "read a note again after excluding it"
   ).argument("<path>", "path inside the brain, e.g. decisions/launch-date.md").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the note is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").option("--confirmed", CONFIRMED_HELP).action(async (path, opts) => {
     const rationale = sanitizeRationale(opts.reason);
@@ -37019,9 +37203,9 @@ Undo: ${spanOr(printedCommand(["memgineering", opposite(mode)], [path]), mode ==
 var opposite = (mode) => mode === "exclude" ? "unexclude" : "exclude";
 async function mustMatchAFile(root, adapter, path) {
   const wanted = path.normalize("NFC").replace(/^\/+/, "");
-  const absolute = resolve12(root, wanted);
+  const absolute = resolve13(root, wanted);
   if (isInside(absolute, root)) {
-    const found = await stat14(absolute).catch(() => null);
+    const found = await stat19(absolute).catch(() => null);
     if (found?.isFile()) return wanted;
   }
   const hits = sameBasename(await adapter.list(""), path);
@@ -37038,7 +37222,7 @@ var unexcludeCommand = () => ignoreCommand("unexclude");
 
 // src/commands/scope-validity.ts
 init_src3();
-import { Command as Command18 } from "commander";
+import { Command as Command20 } from "commander";
 init_errors();
 init_ledger();
 init_lock();
@@ -37046,7 +37230,7 @@ init_cloud_brain();
 init_ui();
 init_shell_quote();
 function rescopeCommand() {
-  return new Command18("rescope").description("change which project a memory binds in \u2014 nothing it says changes").argument("<ref>", "handle, id, path, or exact title").option("--scope <name>", "the project it binds in from now on").option("--global", "it binds everywhere \u2014 say this rather than leaving the scope off").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").option("--confirmed", CONFIRMED_HELP).action(
+  return new Command20("rescope").description("change which project a memory binds in \u2014 nothing it says changes").argument("<ref>", "handle, id, path, or exact title").option("--scope <name>", "the project it binds in from now on").option("--global", "it binds everywhere \u2014 say this rather than leaving the scope off").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").option("--confirmed", CONFIRMED_HELP).action(
     async (ref2, opts) => {
       const scope = scopeAskedFor(opts);
       const where = await resolveTarget({
@@ -37088,7 +37272,7 @@ Undo: \`${undoHint(record.op_id, opts)}\``));
   );
 }
 function expireCommand() {
-  return new Command18("expire").description("give a memory an end date \u2014 it is NOT retired, and recall still returns it").argument("<ref>", "handle, id, path, or exact title").requiredOption("--until <date>", "the day it stops being current, e.g. 2026-10-31").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").option("--confirmed", CONFIRMED_HELP).action(
+  return new Command20("expire").description("give a memory an end date \u2014 it is NOT retired, and recall still returns it").argument("<ref>", "handle, id, path, or exact title").requiredOption("--until <date>", "the day it stops being current, e.g. 2026-10-31").option("--reason <text>", "why \u2014 kept in the ledger").option("--vault <path>", "which brain the memory is in").option("--local", "use the brain on this machine, even when signed in to a hosted one").option("--confirmed", CONFIRMED_HELP).action(
     async (ref2, opts) => {
       const where = await resolveTarget({
         ...opts.local === void 0 ? {} : { local: opts.local },
@@ -37323,12 +37507,12 @@ Undo: \`memgineering undo ${result.op_id}\``));
 
 // src/commands/evidence.ts
 init_src3();
-import { Command as Command19 } from "commander";
+import { Command as Command21 } from "commander";
 init_ledger();
 init_cloud_brain();
 init_ui();
 function evidenceCommand() {
-  return new Command19("evidence").description("how much a memory has been used, and why it last changed").argument("<ref>", "handle, id, path, or exact title").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").option(
+  return new Command21("evidence").description("how much a memory has been used, and why it last changed").argument("<ref>", "handle, id, path, or exact title").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").option(
     "--brain <name>",
     "read from one existing hosted brain by name or id, without changing the pointer"
   ).action(async (ref2, opts) => {
@@ -37617,11 +37801,11 @@ function ago(iso, now) {
 init_errors();
 init_api_client();
 init_cloud_brain();
-import { randomUUID as randomUUID6 } from "crypto";
-import { constants as constants3 } from "fs";
-import { copyFile, link as link3, mkdir as mkdir20, open as open2, rm as rm13, stat as stat15 } from "fs/promises";
-import { basename as basename7, dirname as dirname15, join as join39, resolve as resolve13 } from "path";
-import { Command as Command20 } from "commander";
+import { randomUUID as randomUUID7 } from "crypto";
+import { constants as constants5 } from "fs";
+import { copyFile, link as link3, mkdir as mkdir26, open as open2, rm as rm15, stat as stat20 } from "fs/promises";
+import { basename as basename9, dirname as dirname19, join as join51, resolve as resolve14 } from "path";
+import { Command as Command22 } from "commander";
 
 // src/lib/export-archive.ts
 init_errors();
@@ -37632,7 +37816,7 @@ var END = 101010256;
 var END64 = 101075792;
 var LOCATOR64 = 117853008;
 var CENTRAL = 33639248;
-var LOCAL = 67324752;
+var LOCAL2 = 67324752;
 var FULL32 = 4294967295;
 var FULL16 = 65535;
 async function readExportArchive(file) {
@@ -37694,7 +37878,7 @@ async function readExportArchive(file) {
       throw notWhole("its last entry is not the export manifest");
     }
     const local = await read(last.at, 30);
-    if (local.readUInt32LE(0) !== LOCAL) throw notWhole("the manifest entry is not where it says");
+    if (local.readUInt32LE(0) !== LOCAL2) throw notWhole("the manifest entry is not where it says");
     const dataAt = last.at + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
     const stored = await read(dataAt, last.compressed);
     let manifest;
@@ -37746,7 +37930,7 @@ function notWhole(why2) {
 init_ui();
 init_shell_quote();
 function exportCommand() {
-  return new Command20("export").description("save the whole brain \u2014 notes and attachment originals \u2014 as one zip file").argument(
+  return new Command22("export").description("save the whole brain \u2014 notes and attachment originals \u2014 as one zip file").argument(
     "[destination]",
     "a folder to save into (default: the current one), or a file name ending in .zip"
   ).option("--brain <name>", "which hosted brain to export").option("--local", "the brain on this disk, even when a hosted one is set").option("--vault <path>", "which local brain (with --local)").action(
@@ -37760,7 +37944,7 @@ function exportCommand() {
         const root = target.brain.root;
         printDual({
           json: {
-            brain: { kind: "folder", path: root, name: basename7(root) },
+            brain: { kind: "folder", path: root, name: basename9(root) },
             saved: false,
             already_files: true,
             hint: `This brain is a folder of markdown files on this computer already (${root}); that folder is the export. To keep a copy, copy the folder. Nothing was written.`
@@ -37778,17 +37962,17 @@ function exportCommand() {
       }
       const name = oneLine(target.name, WIDTH.title);
       const file = destinationFile(destination, target.name, /* @__PURE__ */ new Date());
-      if (await exists(file)) {
+      if (await exists2(file)) {
         throw memgError(
           "invalid_input",
           `${file} already exists`,
           "Nothing was downloaded, and the file there was left as it is \u2014 an export never replaces one. Name another file (ending in .zip) or another folder."
         );
       }
-      await mkdir20(dirname15(file), { recursive: true });
+      await mkdir26(dirname19(file), { recursive: true });
       const credentials = await requireCredentials(target.apiUrl);
       progress(`exporting \u201C${name}\u201D\u2026`);
-      const part = join39(dirname15(file), `.${basename7(file)}.${randomUUID6().slice(0, 8)}.part`);
+      const part = join51(dirname19(file), `.${basename9(file)}.${randomUUID7().slice(0, 8)}.part`);
       let bytes3;
       let archive;
       try {
@@ -37801,7 +37985,7 @@ function exportCommand() {
         archive = await readExportArchive(part);
         await placeWithoutReplacing(part, file);
       } finally {
-        await rm13(part, { force: true });
+        await rm15(part, { force: true });
       }
       const otherBrains = await listCloudBrains(credentials.token, target.apiUrl).then((brains) => brains.filter((b) => b.id !== target.brainId)).catch(() => []);
       const others = otherBrains.map((b) => b.name);
@@ -37901,10 +38085,10 @@ async function placeWithoutReplacing(part, file) {
   } catch (err) {
     if (err.code === "EEXIST") throw appeared();
     try {
-      await copyFile(part, file, constants3.COPYFILE_EXCL);
+      await copyFile(part, file, constants5.COPYFILE_EXCL);
     } catch (copyErr) {
       if (copyErr.code === "EEXIST") throw appeared();
-      await rm13(file, { force: true });
+      await rm15(file, { force: true });
       throw copyErr;
     }
   }
@@ -37978,14 +38162,14 @@ async function refusalOf(res, base2) {
   );
 }
 function destinationFile(destination, brainName, at2) {
-  if (destination !== void 0 && /\.zip$/i.test(destination)) return resolve13(destination);
+  if (destination !== void 0 && /\.zip$/i.test(destination)) return resolve14(destination);
   const safe = brainName.replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, "_").trim() || "brain";
   const day2 = `${at2.getFullYear()}-${String(at2.getMonth() + 1).padStart(2, "0")}-${String(at2.getDate()).padStart(2, "0")}`;
-  return resolve13(destination ?? ".", `${safe}-${day2}.zip`);
+  return resolve14(destination ?? ".", `${safe}-${day2}.zip`);
 }
-async function exists(path) {
+async function exists2(path) {
   try {
-    await stat15(path);
+    await stat20(path);
     return true;
   } catch {
     return false;
@@ -37998,15 +38182,15 @@ function megabytes(bytes3) {
 // src/commands/guard.ts
 init_brand();
 init_config();
-import { createHash as createHash13 } from "crypto";
-import { mkdir as mkdir21, readdir as readdir15, stat as stat16, unlink as unlink8, writeFile as writeFile16 } from "fs/promises";
-import { dirname as dirname16, isAbsolute as isAbsolute4, join as join40, resolve as resolve14 } from "path";
-import { Command as Command21 } from "commander";
+import { createHash as createHash16 } from "crypto";
+import { mkdir as mkdir27, readdir as readdir18, stat as stat21, unlink as unlink9, writeFile as writeFile18 } from "fs/promises";
+import { dirname as dirname20, isAbsolute as isAbsolute7, join as join52, resolve as resolve15 } from "path";
+import { Command as Command23 } from "commander";
 init_src3();
 init_deadline();
 init_cloud_brain();
 function guardCommand() {
-  return new Command21("guard").description("hook entry \u2014 show the user\u2019s rules before the first edit of a session").option("--context-dir <path>", "where the work is happening, when stdin does not say").option("--at <event>", "pre-tool-use | stop", "pre-tool-use").action(async (opts) => {
+  return new Command23("guard").description("hook entry \u2014 show the user\u2019s rules before the first edit of a session").option("--context-dir <path>", "where the work is happening, when stdin does not say").option("--at <event>", "pre-tool-use | stop", "pre-tool-use").action(async (opts) => {
     try {
       if (await configBlockNow() !== null) return;
       const out = await withDeadline(HOOK_DEADLINE_MS, async () => {
@@ -38037,7 +38221,7 @@ async function runGuard(payload, contextDirFlag) {
   if (!FILE_TOOLS.has(toolName)) return null;
   const filePath = fileFrom(payload);
   const cwd = typeof payload.cwd === "string" ? payload.cwd : process.cwd();
-  const contextDir = contextDirFlag ?? (filePath === null ? cwd : dirname16(resolve14(cwd, filePath)));
+  const contextDir = contextDirFlag ?? (filePath === null ? cwd : dirname20(resolve15(cwd, filePath)));
   const sessionId = typeof payload.session_id === "string" ? payload.session_id : null;
   if (sessionId === null) return null;
   const misdelivered = await misdeliveryNotice(toolName, filePath, sessionId);
@@ -38154,7 +38338,7 @@ async function readPayload() {
     return null;
   }
 }
-var guardDir = () => join40(brandHome(), "guard");
+var guardDir = () => join52(brandHome(), "guard");
 var WRITE_TOOLS = /* @__PURE__ */ new Set([
   "Write",
   "Edit",
@@ -38166,7 +38350,7 @@ var WRITE_TOOLS = /* @__PURE__ */ new Set([
 var AGENT_MEMORY_PATH = /[/\\]\.claude[/\\]projects[/\\][^/\\]+[/\\]memory[/\\]/;
 async function misdeliveryNotice(toolName, filePath, sessionId) {
   if (!WRITE_TOOLS.has(toolName)) return null;
-  if (filePath === null || !AGENT_MEMORY_PATH.test(resolve14(filePath))) return null;
+  if (filePath === null || !AGENT_MEMORY_PATH.test(resolve15(filePath))) return null;
   const cfg = await loadConfig().catch(() => null);
   if (cfg === null) return null;
   const hasBrain = cfg.brain.brains.length > 0 || cfg.brain.cloud !== void 0;
@@ -38190,16 +38374,16 @@ async function layoutOfConfigured(cfg) {
   );
 }
 function markerFor(sessionId, brain) {
-  return join40(
+  return join52(
     guardDir(),
-    `${createHash13("sha256").update(`${sessionId}\0${brain}`).digest("hex").slice(0, 32)}`
+    `${createHash16("sha256").update(`${sessionId}\0${brain}`).digest("hex").slice(0, 32)}`
   );
 }
 async function claimSession(sessionId, brain) {
   const marker = markerFor(sessionId, brain);
   try {
-    await mkdir21(guardDir(), { recursive: true, mode: 448 });
-    await writeFile16(marker, "", { flag: "wx", mode: 384 });
+    await mkdir27(guardDir(), { recursive: true, mode: 448 });
+    await writeFile18(marker, "", { flag: "wx", mode: 384 });
   } catch {
     return false;
   }
@@ -38207,21 +38391,21 @@ async function claimSession(sessionId, brain) {
   return true;
 }
 async function releaseSession(sessionId, brain) {
-  await unlink8(markerFor(sessionId, brain)).catch(() => void 0);
+  await unlink9(markerFor(sessionId, brain)).catch(() => void 0);
 }
 async function claimExists(sessionId, brain) {
-  return stat16(markerFor(sessionId, brain)).then(() => true).catch(() => false);
+  return stat21(markerFor(sessionId, brain)).then(() => true).catch(() => false);
 }
 var MARKER_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
 async function pruneOldMarkers() {
   try {
     const dir = guardDir();
     const now = Date.now();
-    for (const name of await readdir15(dir)) {
-      const path = join40(dir, name);
-      if (!isAbsolute4(path)) continue;
-      const info = await stat16(path).catch(() => null);
-      if (info && now - info.mtimeMs > MARKER_TTL_MS) await unlink8(path).catch(() => void 0);
+    for (const name of await readdir18(dir)) {
+      const path = join52(dir, name);
+      if (!isAbsolute7(path)) continue;
+      const info = await stat21(path).catch(() => null);
+      if (info && now - info.mtimeMs > MARKER_TTL_MS) await unlink9(path).catch(() => void 0);
     }
     await pruneFast(now);
   } catch {
@@ -38260,8 +38444,8 @@ function groupHostedLines(rules, project) {
 
 // src/commands/log.ts
 init_src3();
-import { lstat as lstat8, readFile as readFile38 } from "fs/promises";
-import { Command as Command23 } from "commander";
+import { lstat as lstat14, readFile as readFile46 } from "fs/promises";
+import { Command as Command25 } from "commander";
 init_ledger();
 init_errors();
 init_cloud_brain();
@@ -38269,7 +38453,7 @@ init_cloud_brain();
 // src/commands/retract.ts
 init_src3();
 init_api_client();
-import { Command as Command22 } from "commander";
+import { Command as Command24 } from "commander";
 init_errors();
 init_cloud_brain();
 init_ledger();
@@ -38395,7 +38579,7 @@ function parseInstant(flag2, raw) {
   return { ms, iso: new Date(ms).toISOString() };
 }
 function retractCommand() {
-  return new Command22("retract").description(
+  return new Command24("retract").description(
     "retire every memory one writer or one stretch of time wrote \u2014 shows the set first; --yes applies it"
   ).option("--actor <actor>", 'writes recorded under this actor, e.g. "mcp:ChatGPT" or "agent"').option(
     "--token <id>",
@@ -38637,7 +38821,7 @@ ${failed2.length} could not be retired:`);
 // src/commands/log.ts
 init_ui();
 function logCommand() {
-  return new Command23("log").description("what changed in this brain, and what can still be undone").option("--limit <n>", "how many operations", (v) => parseInt(v, 10), 20).option("--verbose", "include hashes and reverse patches").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").option(
+  return new Command25("log").description("what changed in this brain, and what can still be undone").option("--limit <n>", "how many operations", (v) => parseInt(v, 10), 20).option("--verbose", "include hashes and reverse patches").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").option(
     "--brain <name>",
     "read one existing hosted brain by name or id, without changing the pointer"
   ).option(
@@ -38936,18 +39120,18 @@ function summarize2(op) {
 async function readOrNull(root, path) {
   const absolute = await resolveRealInside(root, path).catch(() => null);
   if (absolute === null) return null;
-  const info = await lstat8(absolute).catch(() => null);
+  const info = await lstat14(absolute).catch(() => null);
   if (!info || !info.isFile()) return null;
-  return readFile38(absolute, "utf8").catch(() => null);
+  return readFile46(absolute, "utf8").catch(() => null);
 }
 
 // src/commands/project.ts
 init_errors();
-import { resolve as resolve15 } from "path";
-import { Command as Command24 } from "commander";
+import { resolve as resolve16 } from "path";
+import { Command as Command26 } from "commander";
 init_ui();
 function projectCommand() {
-  return new Command24("project").description("show or set what the work in this folder is called").argument("[name]", "what to call it \u2014 omit to show what this folder answers to").option("--here <dir>", "act on this directory instead of the current one").option("--unset", "forget the name set here and go back to what the repository says").addHelpText(
+  return new Command26("project").description("show or set what the work in this folder is called").argument("[name]", "what to call it \u2014 omit to show what this folder answers to").option("--here <dir>", "act on this directory instead of the current one").option("--unset", "forget the name set here and go back to what the repository says").addHelpText(
     "after",
     [
       "",
@@ -38959,7 +39143,7 @@ function projectCommand() {
       "on this machine."
     ].join("\n")
   ).action(async (name, opts) => {
-    const where = opts.here === void 0 ? process.cwd() : resolve15(opts.here);
+    const where = opts.here === void 0 ? process.cwd() : resolve16(opts.here);
     if (name !== void 0 && opts.unset === true) {
       throw memgError(
         "invalid_input",
@@ -38976,7 +39160,7 @@ function projectCommand() {
           `Nothing was changed. ${viaSentence(before.via)} \`memgineering project\` shows what this folder answers to and where that came from.`
         );
       }
-      report(await projectOf(where), "unset", before.name);
+      report2(await projectOf(where), "unset", before.name);
       return;
     }
     if (name !== void 0) {
@@ -38989,13 +39173,13 @@ function projectCommand() {
         );
       }
       await bindProject(before.key, clean);
-      report(await projectOf(where), before.name === null ? "set" : "renamed", before.name);
+      report2(await projectOf(where), before.name === null ? "set" : "renamed", before.name);
       return;
     }
-    report(before, null, null);
+    report2(before, null, null);
   });
 }
-function report(answer, change, previous) {
+function report2(answer, change, previous) {
   const resets = change === "set" || change === "renamed";
   printDual({
     json: {
@@ -39004,12 +39188,12 @@ function report(answer, change, previous) {
       root: answer.root,
       directory: answer.key,
       ...change === null ? {} : { changed: change, previous },
-      hint: hintFor(answer, change)
+      hint: hintFor2(answer, change)
     },
     human: () => {
       if (answer.name === null) {
         printHuman("This folder is not part of any project.\n");
-        printHuman(c.gray(hintFor(answer, change)));
+        printHuman(c.gray(hintFor2(answer, change)));
         return;
       }
       printHuman(`${headline(change)} **${oneLine(answer.name, WIDTH.title)}**.
@@ -39026,7 +39210,7 @@ function report(answer, change, previous) {
         );
       }
       printHuman("");
-      printHuman(c.gray(hintFor(answer, change)));
+      printHuman(c.gray(hintFor2(answer, change)));
     }
   });
 }
@@ -39054,7 +39238,7 @@ function viaSentence(via) {
       return "There is no git repository here and no name set.";
   }
 }
-function hintFor(answer, change) {
+function hintFor2(answer, change) {
   if (answer.name === null) {
     return "Name it with `memgineering project <name>` \u2014 notes written in a named folder are filed under that name. Without one they are filed with everything else, which still works.";
   }
@@ -39069,7 +39253,7 @@ function hintFor(answer, change) {
 init_login();
 
 // src/commands/logout.ts
-import { Command as Command26 } from "commander";
+import { Command as Command27 } from "commander";
 init_errors();
 init_api_client();
 init_credentials();
@@ -39077,7 +39261,7 @@ init_config();
 init_pending_login();
 init_ui();
 function logoutCommand() {
-  return new Command26("logout").description("sign out of your account \u2014 the pointer and your notes stay").option("--all", "revoke every token on the account, not just this machine\u2019s").option(
+  return new Command27("logout").description("sign out of your account \u2014 the pointer and your notes stay").option("--all", "revoke every token on the account, not just this machine\u2019s").option(
     "--local",
     "forget the token here without telling the server \u2014 only for a server you cannot reach"
   ).action(async (opts) => {
@@ -39400,11 +39584,11 @@ async function revokeRegistrySession(reg) {
 
 // src/commands/onboard.ts
 init_src3();
-import { Command as Command27 } from "commander";
+import { Command as Command28 } from "commander";
 init_cloud_brain();
 init_ui();
 function onboardCommand() {
-  return new Command27("onboard").description("what to ask so the brain knows who it belongs to").option("--vault <path>", "which brain").option("--local", "use the brain on this machine, even when signed in to a hosted one").option(
+  return new Command28("onboard").description("what to ask so the brain knows who it belongs to").option("--vault <path>", "which brain").option("--local", "use the brain on this machine, even when signed in to a hosted one").option(
     "--brain <name>",
     "read one existing hosted brain by name or id, without changing the pointer"
   ).action(async (opts) => {
@@ -39548,26 +39732,26 @@ async function baseNoteContents(where) {
 init_errors();
 init_api_client();
 init_config();
-import { mkdir as mkdir23, readFile as readFile40, writeFile as writeFile18 } from "fs/promises";
-import { dirname as dirname18, isAbsolute as isAbsolute5, join as join42, resolve as resolve16, sep as sep4 } from "path";
-import { Command as Command28 } from "commander";
+import { mkdir as mkdir29, readFile as readFile48, writeFile as writeFile20 } from "fs/promises";
+import { dirname as dirname22, isAbsolute as isAbsolute8, join as join54, resolve as resolve17, sep as sep8 } from "path";
+import { Command as Command29 } from "commander";
 init_cloud_brain();
 
 // src/lib/pull-record.ts
 init_brand();
 init_cloud_brain();
 init_setup_progress2();
-import { createHash as createHash14 } from "crypto";
-import { mkdir as mkdir22, readFile as readFile39, writeFile as writeFile17 } from "fs/promises";
-import { dirname as dirname17, join as join41 } from "path";
+import { createHash as createHash17 } from "crypto";
+import { mkdir as mkdir28, readFile as readFile47, writeFile as writeFile19 } from "fs/promises";
+import { dirname as dirname21, join as join53 } from "path";
 var keyOf = (brain) => brainKeyOf({ kind: "account", apiUrl: brain.apiUrl, brainId: brain.brainId });
 function pullRecordPath(key2) {
-  const hash2 = createHash14("sha256").update(key2).digest("hex").slice(0, 32);
-  return join41(brandHome(), "pulls", `${hash2}.json`);
+  const hash2 = createHash17("sha256").update(key2).digest("hex").slice(0, 32);
+  return join53(brandHome(), "pulls", `${hash2}.json`);
 }
 async function readPullRecord(key2) {
   try {
-    const parsed = JSON.parse(await readFile39(pullRecordPath(key2), "utf8"));
+    const parsed = JSON.parse(await readFile47(pullRecordPath(key2), "utf8"));
     const text = (value) => typeof value === "string";
     const textOrNull = (value) => value === null || text(value);
     if (parsed.v !== 1 || parsed.brain !== key2 || !text(parsed.pulled_at) || !text(parsed.into) || !textOrNull(parsed.last_op_id) || !textOrNull(parsed.last_op_ts) || typeof parsed.total_ops !== "number") {
@@ -39597,8 +39781,8 @@ async function writePullRecord(brain, into, at2) {
     ...at2
   };
   const path = pullRecordPath(key2);
-  await mkdir22(dirname17(path), { recursive: true, mode: 448 });
-  await writeFile17(path, `${JSON.stringify(record, null, 2)}
+  await mkdir28(dirname21(path), { recursive: true, mode: 448 });
+  await writeFile19(path, `${JSON.stringify(record, null, 2)}
 `, { mode: 384 });
 }
 var LOG_PAGE = 500;
@@ -39634,9 +39818,9 @@ function operationsOf(log) {
 init_ui();
 init_shell_quote();
 function pullCommand() {
-  return new Command28("pull").description("download your hosted brain to a folder on this machine").argument("[destination]", "folder to write into (created if missing)").option("--brain <name>", "which hosted brain to download").option("--dry-run", "say what would be written and write nothing").action(async (destination, opts) => {
+  return new Command29("pull").description("download your hosted brain to a folder on this machine").argument("[destination]", "folder to write into (created if missing)").option("--brain <name>", "which hosted brain to download").option("--dry-run", "say what would be written and write nothing").action(async (destination, opts) => {
     const { brain: source, others } = await resolveSource(opts.brain);
-    const target = resolve16(destination ?? `./${oneLine(source.name, WIDTH.title)}`);
+    const target = resolve17(destination ?? `./${oneLine(source.name, WIDTH.title)}`);
     const first = await cloudListNotes(source, { limit: 1 });
     if (first.total === 0) {
       throw memgError(
@@ -39696,12 +39880,12 @@ function pullCommand() {
       });
       for (const note2 of page.notes) {
         const file = safeJoin(target, note2.path);
-        if (await exists2(file)) {
+        if (await exists3(file)) {
           already.push(note2.path);
           continue;
         }
-        await mkdir23(dirname18(file), { recursive: true });
-        await writeFile18(file, note2.content ?? "", "utf8");
+        await mkdir29(dirname22(file), { recursive: true });
+        await writeFile20(file, note2.content ?? "", "utf8");
         written.push(note2.path);
         if (note2.excluded === true) excluded.push(note2.path);
       }
@@ -39815,15 +39999,15 @@ function sayWhatIsElsewhere(others, into) {
   );
 }
 function safeJoin(root, relative8) {
-  if (isAbsolute5(relative8)) {
+  if (isAbsolute8(relative8)) {
     throw memgError(
       "server_refused",
       `the server sent an absolute path: ${relative8}`,
       "Nothing was written for it. This should not happen \u2014 please report it."
     );
   }
-  const full = resolve16(join42(root, relative8));
-  if (full !== root && !full.startsWith(root + sep4)) {
+  const full = resolve17(join54(root, relative8));
+  if (full !== root && !full.startsWith(root + sep8)) {
     throw memgError(
       "server_refused",
       `the server sent a path that escapes the destination: ${relative8}`,
@@ -39832,9 +40016,9 @@ function safeJoin(root, relative8) {
   }
   return full;
 }
-async function exists2(file) {
+async function exists3(file) {
   try {
-    await readFile40(file);
+    await readFile48(file);
     return true;
   } catch {
     return false;
@@ -39845,8 +40029,8 @@ function capitalise(clause) {
 }
 
 // src/commands/publish.ts
-import { Command as Command30 } from "commander";
-import { z as z40 } from "zod";
+import { Command as Command31 } from "commander";
+import { z as z42 } from "zod";
 init_src();
 init_src3();
 init_errors();
@@ -39854,7 +40038,7 @@ init_errors();
 // src/lib/assertion-to-package.ts
 init_errors();
 init_shell_quote();
-import { createHash as createHash15 } from "crypto";
+import { createHash as createHash18 } from "crypto";
 import { stringify } from "yaml";
 var PUBLISHABLE_KINDS = ["decision", "preference", "procedure"];
 var MAX = {
@@ -39939,13 +40123,13 @@ function slugFor(memory, explicit) {
   );
   if (fromTitle.length >= 3) return fromTitle;
   const fromId = memory.id.toLowerCase().match(/[a-z0-9]+/g)?.join("").slice(0, 8) ?? "";
-  return fromId === "" ? `decision-${createHash15("sha256").update(memory.id).digest("hex").slice(0, 8)}` : `decision-${fromId}`;
+  return fromId === "" ? `decision-${createHash18("sha256").update(memory.id).digest("hex").slice(0, 8)}` : `decision-${fromId}`;
 }
 function tidy(slug) {
   return slug.slice(0, MAX.name).replace(/-+$/, "");
 }
 function originOf(memory, noteText) {
-  const digest = createHash15("sha256").update(noteText, "utf8").digest("hex");
+  const digest = createHash18("sha256").update(noteText, "utf8").digest("hex");
   return cut(`brain:${memory.id}@sha256:${digest}`, MAX.origin);
 }
 function assertionToPackage(memory, claim, opts) {
@@ -39994,14 +40178,14 @@ init_cloud_brain();
 
 // src/lib/publish-version.ts
 init_src2();
-import semver3 from "semver";
+import semver6 from "semver";
 var BUMP_KINDS = ["patch", "minor", "major"];
 function isBumpKind(value) {
   return BUMP_KINDS.includes(value);
 }
 function nextVersion(current, bump) {
-  if (!semver3.valid(current)) return null;
-  return semver3.inc(current, bump);
+  if (!semver6.valid(current)) return null;
+  return semver6.inc(current, bump);
 }
 function originOfSource(source) {
   let frontmatter2 = null;
@@ -40019,14 +40203,14 @@ function isSameBrainNote(publishedOrigin, memoryId) {
 }
 
 // src/commands/registry/read.ts
-import { Command as Command29 } from "commander";
+import { Command as Command30 } from "commander";
 init_errors();
 init_credentials();
 
 // src/lib/untrusted-fence.ts
-import { randomUUID as randomUUID7 } from "crypto";
+import { randomUUID as randomUUID8 } from "crypto";
 function makeUntrustedSentinel() {
-  return `KORDIS-UNTRUSTED-${randomUUID7()}`;
+  return `KORDIS-UNTRUSTED-${randomUUID8()}`;
 }
 function fenceUntrusted(sentinel, text) {
   const neutralized = text.replace(/KORDIS-UNTRUSTED-/g, "KORDIS-UNTRUSTED\u200B-");
@@ -40043,7 +40227,7 @@ init_ui();
 init_version();
 init_shell_quote();
 function readCommand() {
-  return new Command29("read").description("read a judgment from the public layer into your context (nothing is installed)").argument("<full_slug>", "package identifier {username}/{slug} or {username}/{slug}@{version}").option("--allow-pending", "allow versions whose AI review has not passed", false).option("--vault <path>", "which brain records that this was read").option("--local", "record it beside the brain on this machine, not the hosted one").addHelpText(
+  return new Command30("read").description("read a judgment from the public layer into your context (nothing is installed)").argument("<full_slug>", "package identifier {username}/{slug} or {username}/{slug}@{version}").option("--allow-pending", "allow versions whose AI review has not passed", false).option("--vault <path>", "which brain records that this was read").option("--local", "record it beside the brain on this machine, not the hosted one").addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   read from this registry instead of the linked one\n"
   ).action(async (rawSlug, opts) => {
@@ -40191,7 +40375,7 @@ async function recordUsage(verb, detail, where = {}) {
 init_ui();
 init_shell_quote();
 function publishCommand() {
-  return new Command30("publish").description("publish one decision from this brain to the public layer").argument("<ref>", "handle, id, path, or exact title of the note to publish").option("--slug <name>", "the package name (default: derived from the note title)").option("--yes", "actually send it (without this, nothing leaves this machine)").option("--reason <text>", "why this is being published \u2014 the user's own words").option("--no-lineage", "do not propose lineage from what this machine has adapted").option(
+  return new Command31("publish").description("publish one decision from this brain to the public layer").argument("<ref>", "handle, id, path, or exact title of the note to publish").option("--slug <name>", "the package name (default: derived from the note title)").option("--yes", "actually send it (without this, nothing leaves this machine)").option("--reason <text>", "why this is being published \u2014 the user's own words").option("--no-lineage", "do not propose lineage from what this machine has adapted").option(
     "--bump <kind>",
     "patch | minor | major \u2014 publish the next version of a package this note already produced"
   ).option("--wait <ms>", "how long to wait for the AI review before answering (default 3000)").option("--vault <path>", "which brain to read").option("--local", "read the brain on this machine, even when signed in to a hosted one").addHelpText(
@@ -40336,7 +40520,7 @@ async function hostedAssertion(target, ref2) {
   const cloud = await openCloudBrain(target);
   const found = await cloudOpen(cloud, ref2, await projectAskedFrom());
   const memory = MemorySchema.safeParse(found.memory);
-  const claims = z40.array(ClaimSchema).safeParse(found.claims);
+  const claims = z42.array(ClaimSchema).safeParse(found.claims);
   if (!memory.success || !claims.success) {
     throw memgError(
       "server_refused",
@@ -40526,18 +40710,18 @@ function publishTemplate(ref2, flags) {
 // src/commands/registry/adapt.ts
 init_src();
 init_errors();
-import { Command as Command31 } from "commander";
+import { Command as Command32 } from "commander";
 
 // src/lib/harness-context.ts
 init_brand();
-import { access as access2, readFile as readFile41 } from "fs/promises";
-import { join as join43 } from "path";
+import { access as access5, readFile as readFile49 } from "fs/promises";
+import { join as join55 } from "path";
 var PER_FILE_CAP = 16 * 1024;
 var TOTAL_CAP = 48 * 1024;
 var TRUNCATION_RESERVE = 64;
 async function pathExists(p) {
   try {
-    await access2(p);
+    await access5(p);
     return true;
   } catch {
     return false;
@@ -40576,13 +40760,13 @@ function extractHeadings(content) {
 }
 async function readHarnessContext(cwd = process.cwd(), home = agentHome()) {
   const candidates = [
-    { path: join43(cwd, "CLAUDE.md"), display: "CLAUDE.md", scope: "project" },
-    { path: join43(cwd, "AGENTS.md"), display: "AGENTS.md", scope: "project" },
-    { path: join43(cwd, "GEMINI.md"), display: "GEMINI.md", scope: "project" },
-    { path: join43(cwd, ".claude", "CLAUDE.md"), display: ".claude/CLAUDE.md", scope: "project" },
-    { path: join43(home, ".claude", "CLAUDE.md"), display: "~/.claude/CLAUDE.md", scope: "global" },
-    { path: join43(home, ".codex", "AGENTS.md"), display: "~/.codex/AGENTS.md", scope: "global" },
-    { path: join43(home, ".gemini", "GEMINI.md"), display: "~/.gemini/GEMINI.md", scope: "global" }
+    { path: join55(cwd, "CLAUDE.md"), display: "CLAUDE.md", scope: "project" },
+    { path: join55(cwd, "AGENTS.md"), display: "AGENTS.md", scope: "project" },
+    { path: join55(cwd, "GEMINI.md"), display: "GEMINI.md", scope: "project" },
+    { path: join55(cwd, ".claude", "CLAUDE.md"), display: ".claude/CLAUDE.md", scope: "project" },
+    { path: join55(home, ".claude", "CLAUDE.md"), display: "~/.claude/CLAUDE.md", scope: "global" },
+    { path: join55(home, ".codex", "AGENTS.md"), display: "~/.codex/AGENTS.md", scope: "global" },
+    { path: join55(home, ".gemini", "GEMINI.md"), display: "~/.gemini/GEMINI.md", scope: "global" }
   ];
   const files2 = [];
   let totalBytes = 0;
@@ -40590,7 +40774,7 @@ async function readHarnessContext(cwd = process.cwd(), home = agentHome()) {
     if (!await pathExists(cand.path)) continue;
     let raw;
     try {
-      raw = await readFile41(cand.path, "utf8");
+      raw = await readFile49(cand.path, "utf8");
     } catch {
       continue;
     }
@@ -40662,7 +40846,7 @@ function renderBrief(res, harness) {
   return out.join("\n");
 }
 function adaptCommand() {
-  return new Command31("adapt").description("fit a public judgment to your existing harness (prints a brief; writes nothing)").argument("<full_slug>", "package identifier {username}/{slug} or {username}/{slug}@{version}").option("--allow-pending", "allow versions whose AI review has not passed", false).option("--vault <path>", "which brain records that this was adapted").option("--local", "record it beside the brain on this machine, not the hosted one").addHelpText(
+  return new Command32("adapt").description("fit a public judgment to your existing harness (prints a brief; writes nothing)").argument("<full_slug>", "package identifier {username}/{slug} or {username}/{slug}@{version}").option("--allow-pending", "allow versions whose AI review has not passed", false).option("--vault <path>", "which brain records that this was adapted").option("--local", "record it beside the brain on this machine, not the hosted one").addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   read from this registry instead of the linked one\n"
   ).action(async (rawSlug, opts) => {
@@ -40712,10 +40896,10 @@ function adaptCommand() {
 // src/commands/registry/info.ts
 init_src();
 init_ui();
-import { Command as Command32 } from "commander";
+import { Command as Command33 } from "commander";
 init_shell_quote();
 function infoCommand() {
-  return new Command32("info").description("what a package in the public layer is, without reading it").argument("<full_slug>", "package identifier {username}/{slug} or {username}/{slug}@{version}").addHelpText(
+  return new Command33("info").description("what a package in the public layer is, without reading it").argument("<full_slug>", "package identifier {username}/{slug} or {username}/{slug}@{version}").addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   ask this registry instead of the linked one\n"
   ).action(async (rawSlug) => {
@@ -40804,14 +40988,14 @@ function renderCanonical(component) {
 init_src();
 init_errors();
 init_ui();
-import { Command as Command33 } from "commander";
+import { Command as Command34 } from "commander";
 init_shell_quote();
 var SEARCHABLE_TYPES = PHASE_1_TYPES;
 var LIMIT_MIN = 1;
 var LIMIT_MAX = 100;
 var LIMIT_DEFAULT = 20;
 function searchCommand() {
-  return new Command33("search").description("find a judgment in the public layer (titles only; nothing is read or installed)").argument("[query...]", "words to match against title and description").option("--type <type>", `narrow by kind: ${SEARCHABLE_TYPES.join("|")}`).option("--limit <n>", `how many results (${LIMIT_MIN}-${LIMIT_MAX})`, String(LIMIT_DEFAULT)).addHelpText(
+  return new Command34("search").description("find a judgment in the public layer (titles only; nothing is read or installed)").argument("[query...]", "words to match against title and description").option("--type <type>", `narrow by kind: ${SEARCHABLE_TYPES.join("|")}`).option("--limit <n>", `how many results (${LIMIT_MIN}-${LIMIT_MAX})`, String(LIMIT_DEFAULT)).addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   search this registry instead of the linked one\n"
   ).action(async (query, opts) => {
@@ -40993,11 +41177,11 @@ function parseLimit2(raw) {
 }
 
 // src/commands/registry/pull.ts
-import { Command as Command34 } from "commander";
-import prompts4 from "prompts";
+import { Command as Command35 } from "commander";
+import prompts6 from "prompts";
 import { existsSync, lstatSync as lstatSync2, realpathSync as realpathSync4 } from "fs";
-import { mkdir as mkdir25, readFile as readFile43, stat as stat17, writeFile as writeFile20 } from "fs/promises";
-import { dirname as dirname19, join as join45, resolve as resolve17, sep as sep5 } from "path";
+import { mkdir as mkdir31, readFile as readFile51, stat as stat22, writeFile as writeFile22 } from "fs/promises";
+import { dirname as dirname23, join as join57, resolve as resolve18, sep as sep9 } from "path";
 
 // ../../packages/translators/src/skill/identity.ts
 function buildSkillFile(input, outputPath) {
@@ -41725,21 +41909,22 @@ init_src();
 init_src2();
 init_errors();
 init_ui();
+init_lock();
 
 // src/lib/lockfile.ts
 init_brand();
 init_lock();
-import { copyFile as copyFile2, mkdir as mkdir24, readFile as readFile42, writeFile as writeFile19, constants as fsConstants } from "fs/promises";
-import { homedir as homedir7 } from "os";
-import { join as join44 } from "path";
+import { copyFile as copyFile2, mkdir as mkdir30, readFile as readFile50, writeFile as writeFile21, constants as fsConstants } from "fs/promises";
+import { homedir as homedir8 } from "os";
+import { join as join56 } from "path";
 function effectiveRange(entry2) {
   return entry2.requestedRange ?? `^${entry2.version}`;
 }
 function lockfilePath() {
-  return join44(brandHome(), "installed.json");
+  return join56(brandHome(), "installed.json");
 }
 function kordisLockfilePath() {
-  return join44(process.env["KORDIS_HOME"] ?? join44(homedir7(), ".kordis"), "installed.json");
+  return join56(process.env["KORDIS_HOME"] ?? join56(homedir8(), ".kordis"), "installed.json");
 }
 function lockfileDisplayPath() {
   const path = lockfilePath();
@@ -41750,17 +41935,17 @@ async function migrateFromKordis() {
   const source = kordisLockfilePath();
   const destination = lockfilePath();
   try {
-    await mkdir24(brandHome(), { recursive: true });
+    await mkdir30(brandHome(), { recursive: true });
     await copyFile2(source, destination, fsConstants.COPYFILE_EXCL);
   } catch (err) {
     if (["ENOENT", "EEXIST"].includes(err.code ?? "")) return null;
-    return readFile42(source, "utf8").then(
+    return readFile50(source, "utf8").then(
       (raw) => JSON.parse(raw),
       () => null
     ).catch(() => null);
   }
   try {
-    const raw = await readFile42(destination, "utf8");
+    const raw = await readFile50(destination, "utf8");
     const parsed = JSON.parse(raw);
     if (parsed.migratedFrom === void 0) {
       parsed.migratedFrom = source;
@@ -41772,27 +41957,27 @@ async function migrateFromKordis() {
 }
 async function readLockfile() {
   try {
-    return JSON.parse(await readFile42(lockfilePath(), "utf8"));
+    return JSON.parse(await readFile50(lockfilePath(), "utf8"));
   } catch {
     const inPlace = await migrateFromKordis();
     if (inPlace !== null) return inPlace;
   }
   try {
-    return JSON.parse(await readFile42(lockfilePath(), "utf8"));
+    return JSON.parse(await readFile50(lockfilePath(), "utf8"));
   } catch {
     return { packages: {} };
   }
 }
 async function writeLockfile(lf) {
-  await mkdir24(brandHome(), { recursive: true });
-  await writeFile19(lockfilePath(), JSON.stringify(lf, null, 2) + "\n", {
+  await mkdir30(brandHome(), { recursive: true });
+  await writeFile21(lockfilePath(), JSON.stringify(lf, null, 2) + "\n", {
     encoding: "utf8",
     mode: 384
   });
 }
 async function recordInstalled(fullSlug, entry2) {
   const home = brandHome();
-  await withFileLock(join44(home, "installed.lock"), home, async () => {
+  await withRefusingLock(join56(home, "installed.lock"), home, async () => {
     const lf = await readLockfile();
     lf.packages[fullSlug] = entry2;
     await writeLockfile(lf);
@@ -41857,7 +42042,7 @@ async function promptForExecutableApproval(review) {
     );
     printHuman(c.gray("  \u2500\u2500 END EXECUTABLE CONFIG \u2500\u2500"));
   }
-  const { confirmed } = await prompts4({
+  const { confirmed } = await prompts6({
     type: "confirm",
     name: "confirmed",
     message: "Install and activate these exact executable settings?",
@@ -41951,7 +42136,7 @@ async function doPullInstall(fullSlug, tool, installRoot, opts = {}) {
   );
   for (const f of translated.files) {
     const abs = safeInstallPath(installRoot, f.path);
-    await mkdir25(dirname19(abs), { recursive: true });
+    await mkdir31(dirname23(abs), { recursive: true });
     await applyEmittedFile(abs, f, fullSlug, notes);
     written.push(abs);
   }
@@ -41964,6 +42149,14 @@ async function doPullInstall(fullSlug, tool, installRoot, opts = {}) {
     installedAt: (/* @__PURE__ */ new Date()).toISOString(),
     ...opts.requestedRange ? { requestedRange: opts.requestedRange } : {},
     ...opts.installedBy ? { installedBy: opts.installedBy } : {}
+  }).catch((err) => {
+    if (!isWriteInProgress(err)) throw err;
+    const pid = /\(pid \d+\)/.exec(err.message)?.[0];
+    throw memgError(
+      "invalid_input",
+      `installed ${fullSlug} v${installedVersion2} into ${installRoot} but could not record it: another memgineering process holds the install record${pid === void 0 ? "" : ` ${pid}`}`,
+      "The files are written and the record of this install was not updated. Run the same command again in a few seconds: it writes the same files again and records them. If that process is gone, its lock clears itself about a minute after it was last touched, and a process that dies while taking such a lock over can add another minute each time."
+    );
   });
   return {
     version: installedVersion2,
@@ -41980,7 +42173,7 @@ async function doPullInstall(fullSlug, tool, installRoot, opts = {}) {
   };
 }
 function registryPullCommand() {
-  return new Command34("pull").description("install a package from the public layer into this project").argument(
+  return new Command35("pull").description("install a package from the public layer into this project").argument(
     "<full_slug>",
     "package identifier {username}/{slug}, optionally @{version} or @{range}"
   ).option("--tool <name>", "target tool format (default: work it out from this directory)").option("--target <path>", "install into this directory instead of the current one").option("--with-recommends", "also install recommended (depth-0) dependencies", false).option(
@@ -42107,7 +42300,7 @@ var TOOL_MARKERS = [
 async function detectTool(root) {
   for (const [path, tool] of TOOL_MARKERS) {
     try {
-      await stat17(join45(root, path));
+      await stat22(join57(root, path));
       return tool;
     } catch {
     }
@@ -42116,17 +42309,17 @@ async function detectTool(root) {
 }
 function safeInstallPath(installRoot, relPath) {
   const windowsAbsolute = /^[A-Za-z]:/.test(relPath) || relPath.startsWith("\\\\");
-  if (relPath.startsWith("/") || windowsAbsolute || resolve17(relPath) === relPath) {
+  if (relPath.startsWith("/") || windowsAbsolute || resolve18(relPath) === relPath) {
     throw memgError(
       "unsafe_package_config",
       `refusing to write absolute path "${relPath}" outside the install root`,
       "Nothing was written. The package emits an absolute file path. Tell the author to publish it with relative paths only; if you did not publish it, treat it as an attempt to write outside your project."
     );
   }
-  const abs = join45(installRoot, relPath);
-  const resolvedRoot = resolve17(installRoot);
-  const resolvedAbs = resolve17(abs);
-  if (resolvedAbs !== resolvedRoot && !resolvedAbs.startsWith(resolvedRoot + sep5)) {
+  const abs = join57(installRoot, relPath);
+  const resolvedRoot = resolve18(installRoot);
+  const resolvedAbs = resolve18(abs);
+  if (resolvedAbs !== resolvedRoot && !resolvedAbs.startsWith(resolvedRoot + sep9)) {
     throw memgError(
       "unsafe_package_config",
       `refusing to write "${relPath}" \u2014 resolves outside the install root`,
@@ -42139,14 +42332,14 @@ function safeInstallPath(installRoot, relPath) {
   } catch {
     return abs;
   }
-  let ancestor = dirname19(resolvedAbs);
+  let ancestor = dirname23(resolvedAbs);
   while (!existsSync(ancestor)) {
-    const parent = dirname19(ancestor);
+    const parent = dirname23(ancestor);
     if (parent === ancestor) break;
     ancestor = parent;
   }
   const realAncestor = realpathSync4(ancestor);
-  if (realAncestor !== realRoot && !realAncestor.startsWith(realRoot + sep5)) {
+  if (realAncestor !== realRoot && !realAncestor.startsWith(realRoot + sep9)) {
     throw memgError(
       "unsafe_install_path",
       `refusing to write "${relPath}" \u2014 an existing ancestor directory resolves outside the install root via a symlink`,
@@ -42165,7 +42358,7 @@ function safeInstallPath(installRoot, relPath) {
       realTarget = realpathSync4(resolvedAbs);
     } catch {
     }
-    if (realTarget === null || realTarget !== realRoot && !realTarget.startsWith(realRoot + sep5)) {
+    if (realTarget === null || realTarget !== realRoot && !realTarget.startsWith(realRoot + sep9)) {
       throw memgError(
         "unsafe_install_path",
         `refusing to write "${relPath}" \u2014 the existing file is a symlink resolving outside the install root`,
@@ -42177,9 +42370,9 @@ function safeInstallPath(installRoot, relPath) {
 }
 async function writeEmittedFile(abs, content, encoding) {
   if (encoding === "base64") {
-    await writeFile20(abs, Buffer.from(content, "base64"));
+    await writeFile22(abs, Buffer.from(content, "base64"));
   } else {
-    await writeFile20(abs, content, "utf8");
+    await writeFile22(abs, content, "utf8");
   }
 }
 async function applyEmittedFile(abs, f, fullSlug, notes) {
@@ -42189,7 +42382,7 @@ async function applyEmittedFile(abs, f, fullSlug, notes) {
   }
   let existingRaw = null;
   try {
-    existingRaw = await readFile43(abs, "utf8");
+    existingRaw = await readFile51(abs, "utf8");
   } catch (err) {
     if (err.code !== "ENOENT") throw err;
   }
@@ -42205,7 +42398,7 @@ async function applyEmittedFile(abs, f, fullSlug, notes) {
         `merged into ${f.path} \u2014 comments/formatting in the existing file are not preserved`
       );
     }
-    await writeFile20(abs, merged2, "utf8");
+    await writeFile22(abs, merged2, "utf8");
     return;
   }
   let fenced;
@@ -42214,15 +42407,15 @@ async function applyEmittedFile(abs, f, fullSlug, notes) {
   } catch (err) {
     throw adaptMergeRefusal(err) ?? err;
   }
-  await writeFile20(abs, fenced, "utf8");
+  await writeFile22(abs, fenced, "utf8");
 }
 
 // src/commands/registry/update.ts
 init_errors();
 init_ui();
 init_config();
-import { Command as Command35 } from "commander";
-import semver4 from "semver";
+import { Command as Command36 } from "commander";
+import semver7 from "semver";
 
 // src/commands/registry/unanswered.ts
 init_errors();
@@ -42276,7 +42469,7 @@ function printUnanswered(rows) {
 // src/commands/registry/update.ts
 init_shell_quote();
 function registryUpdateCommand() {
-  return new Command35("update").description("update installed packages to their latest in-range versions").argument("[full_slug]", "package identifier {username}/{slug} (omit to update all)").option("--dry-run", "show what would be updated without doing it", false).addHelpText(
+  return new Command36("update").description("update installed packages to their latest in-range versions").argument("[full_slug]", "package identifier {username}/{slug} (omit to update all)").option("--dry-run", "show what would be updated without doing it", false).addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   ask this registry instead of the linked one\n"
   ).action(async (fullSlugArg, opts) => {
@@ -42315,7 +42508,7 @@ function registryUpdateCommand() {
       try {
         const resolved = await reader.client.resolveVersion(username, slug, requestedRange);
         answered += 1;
-        if (semver4.gt(resolved.resolved_version, entry2.version)) {
+        if (semver7.gt(resolved.resolved_version, entry2.version)) {
           candidates.push({
             fullSlug,
             installed: entry2.version,
@@ -42323,7 +42516,7 @@ function registryUpdateCommand() {
             requestedRange,
             tool: entry2.tool,
             target: entry2.target,
-            ...semver4.gt(resolved.current_version, resolved.resolved_version) ? { outOfRangeMajor: resolved.current_version } : {}
+            ...semver7.gt(resolved.current_version, resolved.resolved_version) ? { outOfRangeMajor: resolved.current_version } : {}
           });
         }
       } catch (err) {
@@ -42446,10 +42639,10 @@ function registryUpdateCommand() {
 
 // src/commands/registry/outdated.ts
 init_ui();
-import { Command as Command36 } from "commander";
-import semver5 from "semver";
+import { Command as Command37 } from "commander";
+import semver8 from "semver";
 function outdatedCommand() {
-  return new Command36("outdated").description("check installed packages for available updates").addHelpText(
+  return new Command37("outdated").description("check installed packages for available updates").addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   ask this registry instead of the linked one\n"
   ).action(async () => {
@@ -42478,7 +42671,7 @@ function outdatedCommand() {
       try {
         const detail = await reader.client.getPackage(username, slug);
         const latest = detail.current_version;
-        const status = !semver5.gt(latest, installed2) ? "up_to_date" : semver5.satisfies(latest, requestedRange) ? "in_range_update" : "out_of_range";
+        const status = !semver8.gt(latest, installed2) ? "up_to_date" : semver8.satisfies(latest, requestedRange) ? "in_range_update" : "out_of_range";
         entries.push({
           full_slug: fullSlug,
           installed: installed2,
@@ -42558,9 +42751,9 @@ function outdatedCommand() {
 // src/commands/registry/versions.ts
 init_errors();
 init_ui();
-import { Command as Command37 } from "commander";
+import { Command as Command38 } from "commander";
 function versionsCommand() {
-  return new Command37("versions").description("list every published version of a package").argument("<full_slug>", "package identifier {username}/{slug}").addHelpText(
+  return new Command38("versions").description("list every published version of a package").argument("<full_slug>", "package identifier {username}/{slug}").addHelpText(
     "after",
     "\nEnvironment:\n  KORDIS_API_URL=<url>   ask this registry instead of the linked one\n"
   ).action(async (fullSlug) => {
@@ -42624,10 +42817,10 @@ function relativeTime(isoString) {
 // src/commands/registry/diff.ts
 init_errors();
 init_ui();
-import { Command as Command38 } from "commander";
+import { Command as Command39 } from "commander";
 init_shell_quote();
 function diffCommand() {
-  return new Command38("diff").description("show what changed between two versions of a package").argument(
+  return new Command39("diff").description("show what changed between two versions of a package").argument(
     "<full_slug>",
     "package identifier {username}/{slug}, or {username}/{slug}@{from}..{to}"
   ).argument("[from]", "older version (omit to use the second-latest)").argument("[to]", "newer version (omit to use the latest)").addHelpText(
@@ -42707,7 +42900,7 @@ function diffCommand() {
 init_src();
 init_errors();
 init_ui();
-import { Command as Command39 } from "commander";
+import { Command as Command40 } from "commander";
 init_shell_quote();
 var SORT_KEYWORDS = ["latest", "popular", "recent", "updated", "stars", "downloads"];
 function parseUsername(raw) {
@@ -42729,7 +42922,7 @@ function parseUsername(raw) {
   return parsed.data;
 }
 function listCommand() {
-  return new Command39("list").description("list packages \u2014 your own with no argument, or a public user\u2019s").argument("[username]", "whose packages to list (omit for your own)").option("--limit <n>", "maximum results per page", (v) => parseInt(v, 10), 20).option("--page <n>", "page number for your own packages (1-based)", (v) => parseInt(v, 10), 1).option("--cursor <token>", "continue a public listing from a previous result").option(
+  return new Command40("list").description("list packages \u2014 your own with no argument, or a public user\u2019s").argument("[username]", "whose packages to list (omit for your own)").option("--limit <n>", "maximum results per page", (v) => parseInt(v, 10), 20).option("--page <n>", "page number for your own packages (1-based)", (v) => parseInt(v, 10), 1).option("--cursor <token>", "continue a public listing from a previous result").option(
     "--sort <mode>",
     "latest|popular for your own; stars|downloads|recent|updated for a public listing",
     "latest"
@@ -42827,7 +43020,7 @@ init_errors();
 init_config();
 init_api_client();
 init_cloud_brain();
-import { Command as Command40 } from "commander";
+import { Command as Command41 } from "commander";
 init_ui();
 var HELD_BACK_WORDING = {
   where: "the hosted brain",
@@ -42835,7 +43028,7 @@ var HELD_BACK_WORDING = {
 };
 var printHeldBack2 = (held) => printHeldBack(held, HELD_BACK_WORDING);
 function pushCommand() {
-  return new Command40("push").description("upload the brain on this machine to your hosted one").option("--vault <path>", "which local brain to upload").option("--brain <name>", "the hosted brain to upload into (created if it does not exist)").option("--dry-run", "list what would be uploaded and send nothing").option("--confirmed", CONFIRMED_HELP).action(async (opts) => {
+  return new Command41("push").description("upload the brain on this machine to your hosted one").option("--vault <path>", "which local brain to upload").option("--brain <name>", "the hosted brain to upload into (created if it does not exist)").option("--dry-run", "list what would be uploaded and send nothing").option("--confirmed", CONFIRMED_HELP).action(async (opts) => {
     const { brain: local } = await resolveBrain(opts.vault);
     if ((await brainLayoutOf(local.root)).kind === "new") throw newLayoutFolder(local.root);
     const adapter = await openBrainOrExplain(local.root);
@@ -43033,8 +43226,8 @@ async function resolveDestination(named2, root) {
 init_src3();
 init_exclude();
 init_config();
-import { Command as Command41 } from "commander";
-import { basename as basename8, resolve as resolve18 } from "path";
+import { Command as Command42 } from "commander";
+import { basename as basename10, resolve as resolve19 } from "path";
 init_ids();
 init_ledger();
 init_cloud_brain();
@@ -43042,7 +43235,7 @@ init_errors();
 init_shell_quote();
 init_ui();
 function recallCommand() {
-  return new Command41("recall").description("recall memory cards for a question").argument("<query>", "what you want to remember").option("--vault <path>", "which brain to search").option("--local", "search the brain on this machine, even when signed in to a hosted one").option(
+  return new Command42("recall").description("recall memory cards for a question").argument("<query>", "what you want to remember").option("--vault <path>", "which brain to search").option("--local", "search the brain on this machine, even when signed in to a hosted one").option(
     "--brain <name>",
     "search one existing hosted brain by name or id, without changing the pointer"
   ).option("--scope <scope>", "restrict to one scope").option("--limit <n>", "max cards", (v) => parseInt(v, 10), 8).option(
@@ -43217,9 +43410,9 @@ function recallCommand() {
           } else {
             alsoLeftOut = leftOut2 ?? null;
           }
-          searchedLocalName = basename8(resolve18(brain.root));
+          searchedLocalName = basename10(resolve19(brain.root));
           unsearchedLocal = await loadConfig().then(
-            (cfg) => cfg.brain.brains.filter((other) => resolve18(other.root) !== resolve18(brain.root)).map((other) => ({ root: other.root }))
+            (cfg) => cfg.brain.brains.filter((other) => resolve19(other.root) !== resolve19(brain.root)).map((other) => ({ root: other.root }))
           ).catch(() => []);
         }
         semantic = { state: "skipped", reason: "local_brain" };
@@ -45232,7 +45425,7 @@ import toml2 from "@iarna/toml";
 init_errors();
 import { createHash as createHash20 } from "crypto";
 import { createReadStream, createWriteStream } from "fs";
-import { link as link4, lstat as lstat16, readdir as readdir20, readlink, rename as rename8, rm as rm17, unlink as unlink11 } from "fs/promises";
+import { link as link4, lstat as lstat16, readdir as readdir20, readlink, rename as rename8, rm as rm16, unlink as unlink11 } from "fs/promises";
 import { join as join60, relative as relative5, sep as sep11 } from "path";
 import { Readable } from "stream";
 import { pipeline } from "stream/promises";
@@ -45545,7 +45738,7 @@ async function fileHash(path) {
   return hash2.digest("hex");
 }
 async function discardArchive(path) {
-  await rm17(path, { force: true });
+  await rm16(path, { force: true });
 }
 var PARTIAL_SUFFIX = ".partial";
 var PARTIAL_MARGIN_MS = 60 * 60 * 1e3;
@@ -45572,7 +45765,7 @@ async function sweepPartials(dir, now) {
     const info = await lstat16(path).catch(() => null);
     if (info === null || !info.isFile()) continue;
     if (now.getTime() - info.mtimeMs <= PARTIAL_MARGIN_MS) continue;
-    await rm17(path, { force: true }).then(
+    await rm16(path, { force: true }).then(
       () => removed.push(path),
       () => void 0
     );
@@ -45665,9 +45858,9 @@ async function takeInventory(givenHome, options = {}) {
     });
   }
   for (const file of survey.memory_files) {
-    const inside = file.inside_project_folder || await inRecordedProject(file.path, ctx) !== null;
+    const inside2 = file.inside_project_folder || await inRecordedProject(file.path, ctx) !== null;
     const refused = await deleteRefusal(
-      { path: file.path, insideProject: inside, brain: false },
+      { path: file.path, insideProject: inside2, brain: false },
       ctx
     );
     const offer = file.kind === "rule_file" ? { why: refused ?? (complete ? null : "projects_unknown"), removes: null, keeps: null } : await folderOffer(
@@ -45695,7 +45888,7 @@ async function takeInventory(givenHome, options = {}) {
       config: null,
       scope: file.scope,
       project: file.project,
-      inside_project_folder: inside,
+      inside_project_folder: inside2,
       memory_related: true,
       state: null,
       bytes: offer.removes?.bytes ?? file.bytes,
@@ -46999,21 +47192,21 @@ function takeOutToml(path, raw, name, spec) {
   if (!isObject2(servers) || !(name in servers)) return null;
   const lines2 = raw.split(/(?<=\n)/);
   const kept = [];
-  let inside = false;
+  let inside2 = false;
   let trailing = [];
   for (const line2 of lines2) {
     const header2 = tableHeader(line2);
     if (header2 !== null) {
       const starts = header2[0] === "mcp_servers" && header2[1] === name;
-      if (inside && !starts) kept.push(...trailing);
+      if (inside2 && !starts) kept.push(...trailing);
       trailing = [];
-      inside = starts;
+      inside2 = starts;
     }
-    if (!inside) kept.push(line2);
+    if (!inside2) kept.push(line2);
     else if (header2 === null && /^\s*(#.*)?\r?\n?$/.test(line2)) trailing.push(line2);
     else if (header2 === null) trailing = [];
   }
-  if (inside) kept.push(...trailing);
+  if (inside2) kept.push(...trailing);
   const text = kept.join("");
   const after = parseToml2(text);
   const expected = JSON.parse(JSON.stringify(before));
@@ -47951,7 +48144,7 @@ init_src3();
 init_brand();
 init_errors();
 init_api_client();
-import { lstat as lstat18, rm as rm18, stat as stat26 } from "fs/promises";
+import { lstat as lstat18, rm as rm17, stat as stat26 } from "fs/promises";
 import { homedir as homedir10 } from "os";
 import { basename as basename14, dirname as dirname25, join as join64, resolve as resolve20 } from "path";
 import { Command as Command49 } from "commander";
@@ -48187,7 +48380,7 @@ function folderFrom(raw, cwd = process.cwd(), on = {}) {
 }
 var asTheServerKeepsIt = (entry2) => entry2.trimEnd() === entry2 ? entry2 : `${entry2}${nodePath2.sep}`;
 function realFolderOf(raw) {
-  return realFolder(absoluteFolder2(typedPath(raw), process.cwd(), {}));
+  return realFolder2(absoluteFolder2(typedPath(raw), process.cwd(), {}));
 }
 function excludedEntriesFor(raw) {
   const typed = folderFrom(raw);
@@ -48196,7 +48389,7 @@ function excludedEntriesFor(raw) {
 }
 function listsAFolderTwice(excluded) {
   return excluded.some((entry2) => {
-    const real = realFolder(entry2);
+    const real = realFolder2(entry2);
     return real !== null && real !== entry2 && excluded.includes(real);
   });
 }
@@ -48208,7 +48401,7 @@ function storedFoldersFor(raw, excluded) {
   const stored = excluded.filter(
     (entry2) => entry2 === typed || entry2 === resolved || // Any spelling of the folder the typed path really is — its real path
     // among them, which is its own.
-    real !== null && realFolder(entry2) === real
+    real !== null && realFolder2(entry2) === real
   );
   if (stored.length > 0) return stored;
   throw memgError(
@@ -49020,7 +49213,7 @@ async function unlinkGone(root) {
     }
   });
   await clearCache(cacheDirFor(root, brandHome())).catch(() => void 0);
-  await rm18(stateDirFor(root), { recursive: true, force: true });
+  await rm17(stateDirFor(root), { recursive: true, force: true });
   return true;
 }
 function selected(opts, verb) {
@@ -49103,17 +49296,17 @@ async function mustBeSafeToDelete(root) {
     );
   }
 }
-function whyUnsafeToDelete(root, facts2, inside = isInside) {
+function whyUnsafeToDelete(root, facts2, inside2 = isInside) {
   if (root === facts2.fsRoot || root === facts2.home) {
     return "it is the home folder or the disk itself";
   }
-  if (inside(facts2.stateHome, root)) return "it holds memgineering's own state folder";
+  if (inside2(facts2.stateHome, root)) return "it holds memgineering's own state folder";
   for (const other of facts2.linked) {
-    if (other !== root && inside(other, root)) {
+    if (other !== root && inside2(other, root)) {
       return `another brain this computer links is inside it (${oneLine(other, WIDTH.path)})`;
     }
   }
-  if (facts2.movedInto !== null && inside(facts2.movedInto, root)) {
+  if (facts2.movedInto !== null && inside2(facts2.movedInto, root)) {
     return "the brain its notes moved into is inside it";
   }
   return null;
@@ -49602,7 +49795,7 @@ init_next_step();
 init_brand();
 init_plugin_host();
 init_plugin_runtime();
-import { mkdir as mkdir35, open as open4, readdir as readdir22, rm as rm19 } from "fs/promises";
+import { mkdir as mkdir35, open as open4, readdir as readdir22, rm as rm18 } from "fs/promises";
 import { join as join66 } from "path";
 import semver9 from "semver";
 function dayOf3(now) {
@@ -49629,7 +49822,7 @@ async function claimNotice(marker, value) {
   try {
     for (const name of await readdir22(dir)) {
       if (name.startsWith(`${marker}.`) && name !== mine)
-        await rm19(join66(dir, name), { force: true });
+        await rm18(join66(dir, name), { force: true });
     }
   } catch {
   }
@@ -51026,7 +51219,7 @@ init_plugin_runtime();
 init_provenance();
 import { spawn as spawn8 } from "child_process";
 import { randomBytes as randomBytes4 } from "crypto";
-import { mkdir as mkdir37, open as open5, readFile as readFile55, rename as rename9, rm as rm20, stat as stat27, unlink as unlink13, writeFile as writeFile25 } from "fs/promises";
+import { mkdir as mkdir37, open as open5, readFile as readFile55, rename as rename9, rm as rm19, stat as stat27, unlink as unlink13, writeFile as writeFile24 } from "fs/promises";
 import { join as join69 } from "path";
 import { Command as Command55 } from "commander";
 
@@ -51034,7 +51227,7 @@ import { Command as Command55 } from "commander";
 init_atomic();
 init_brand();
 import { execFile as execFile2 } from "child_process";
-import { mkdir as mkdir36, readFile as readFile54, writeFile as writeFile24 } from "fs/promises";
+import { mkdir as mkdir36, readFile as readFile54, writeFile as writeFile23 } from "fs/promises";
 import { join as join68 } from "path";
 import { promisify as promisify2 } from "util";
 import semver10 from "semver";
@@ -51428,12 +51621,12 @@ async function withReclaimLock(fn) {
   const lock = join69(home, RECLAIM_LOCK);
   const staging = join69(home, `${RECLAIM_LOCK}.${process.pid}.${randomBytes4(4).toString("hex")}`);
   await mkdir37(staging, { recursive: true });
-  await writeFile25(join69(staging, "owner"), `${process.pid} ${Date.now()}
+  await writeFile24(join69(staging, "owner"), `${process.pid} ${Date.now()}
 `);
   try {
     await rename9(staging, lock);
   } catch {
-    await rm20(staging, { recursive: true, force: true }).catch(() => void 0);
+    await rm19(staging, { recursive: true, force: true }).catch(() => void 0);
     await breakAbandonedLock(lock);
     return null;
   }
@@ -51441,7 +51634,7 @@ async function withReclaimLock(fn) {
     return await fn();
   } finally {
     const aside = `${lock}.done.${randomBytes4(4).toString("hex")}`;
-    await rename9(lock, aside).then(() => rm20(aside, { recursive: true, force: true })).catch(() => void 0);
+    await rename9(lock, aside).then(() => rm19(aside, { recursive: true, force: true })).catch(() => void 0);
   }
 }
 async function breakAbandonedLock(lock) {
@@ -51455,7 +51648,7 @@ async function breakAbandonedLock(lock) {
       await rename9(aside, lock).catch(() => void 0);
       return;
     }
-    await rm20(aside, { recursive: true, force: true });
+    await rm19(aside, { recursive: true, force: true });
   } catch {
   }
 }
@@ -51511,7 +51704,7 @@ init_config();
 
 // src/commands/undo.ts
 init_src3();
-import { readFile as readFile56, rm as rm21 } from "fs/promises";
+import { readFile as readFile56, rm as rm20 } from "fs/promises";
 import { join as join70 } from "path";
 import { Command as Command56 } from "commander";
 init_atomic();
@@ -51899,7 +52092,7 @@ async function reverse(brain, op, absolute, current) {
         "Nothing to take back. `memgineering log` shows what this brain recorded."
       );
     }
-    await rm21(absolute, { force: true });
+    await rm20(absolute, { force: true });
     return null;
   }
   if (op.verb === "exclude" || op.verb === "unexclude") {
@@ -52557,7 +52750,7 @@ init_atomic();
 init_src3();
 init_brand();
 init_ledger();
-import { mkdir as mkdir38, readdir as readdir23, readFile as readFile58, rm as rm22 } from "fs/promises";
+import { mkdir as mkdir38, readdir as readdir23, readFile as readFile58, rm as rm21 } from "fs/promises";
 import { join as join72 } from "path";
 import { z as z45 } from "zod";
 var TIDY_RECORD_DIR = `${BRAND.vaultLedgerDir}/tidy`;
@@ -52664,7 +52857,7 @@ async function pruneRecord(root, now) {
     try {
       const file = RunFileSchema.safeParse(JSON.parse(await readFile58(join72(dir, name), "utf8")));
       if (file.success && file.data.version === VERSION2 && now.getTime() - Date.parse(file.data.at) > RECORD_KEEP_DAYS * DAY_MS5) {
-        await rm22(join72(dir, name), { force: true });
+        await rm21(join72(dir, name), { force: true });
       }
     } catch {
     }
@@ -53123,7 +53316,7 @@ init_ui();
 init_atomic();
 init_brand();
 import { createHash as createHash23, randomBytes as randomBytes5 } from "crypto";
-import { mkdir as mkdir39, readdir as readdir24, readFile as readFile59, rm as rm23, stat as stat28 } from "fs/promises";
+import { mkdir as mkdir39, readdir as readdir24, readFile as readFile59, rm as rm22, stat as stat28 } from "fs/promises";
 import { join as join73 } from "path";
 import { z as z46 } from "zod";
 var VERSION3 = 2;
@@ -53213,14 +53406,14 @@ async function extendHandover(handover, date, entries) {
 }
 async function dropHandover(handover) {
   if (!ID_PATTERN.test(handover.id)) return;
-  await rm23(handoverPath(handover.id), { force: true }).catch(() => void 0);
+  await rm22(handoverPath(handover.id), { force: true }).catch(() => void 0);
 }
 async function removeExpired(now) {
   const dir = handoverDir();
   for (const name of await readdir24(dir)) {
     if (!name.endsWith(".json")) continue;
     const path = join73(dir, name);
-    if (await ageOf(path, now) > HANDOVER_MAX_AGE_MS) await rm23(path, { force: true });
+    if (await ageOf(path, now) > HANDOVER_MAX_AGE_MS) await rm22(path, { force: true });
   }
 }
 async function ageOf(path, now) {

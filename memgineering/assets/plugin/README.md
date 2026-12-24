@@ -1,7 +1,7 @@
 # memgineering plugin
 
 The plugin form of memgineering for Claude Code and Codex: the nine `memgineering-*` skills, the
-hooks and the guide, installed the way plugins are installed. Version 0.31.0; it is generated from
+hooks and the guide, installed the way plugins are installed. Version 0.32.0; it is generated from
 the same files the `memgineering` command ships. It carries its own copy of that command, so nothing
 else has to be installed but Node.js 20 or newer.
 
@@ -35,6 +35,25 @@ To take an answer back, delete the line that names memgineering in `~/.codex/rul
 
 If the path of your Codex folder holds a space or another special character, Codex asks before every save and
 cannot remember your answer.
+
+## What happens to a conversation
+
+The plugin's end-of-conversation hook is on as soon as the plugin is installed (on Codex, once you trust its hooks).
+`memgineering setup` can add a second copy of the hook to a tool, at a terminal when you answer its hook
+question yes, and without asking when an AI agent runs it or `setup --web` runs with nobody to ask. When a
+conversation ends, the hook reduces it to what you said and the answer each turn ended with, with secrets
+masked. In a folder brain, and in an account brain whose account has not agreed to processing by an outside AI,
+that text stays on this computer for 30 days by default and is never searched. Only when the brain is an account
+brain in the new layout and the account has separately agreed to outside AI processing (no answer counts as no) is
+the text sent to the hosted brain; if the agreement cannot be checked or sending fails, it stays here. On the
+hosted brain it is kept for organising only, never shown by recall or at session start, and deleted after 30 days.
+It may be organised by an outside AI service only while the server's organising is running; where it is not, the
+text is deleted without being processed. Nothing is kept for a folder you excluded, for a conversation in which you
+told your AI "don't record this" (it runs `memgineering stop-recording`), or for a brain still in the old layout.
+To exclude a folder, run `memgineering settings exclude-folder <path>`; to take the agreement back,
+`memgineering settings consent outside-ai withdraw`. To remove the hook itself, remove each copy: uninstalling
+the plugin (see "Taking it back" below) removes the plugin's and leaves `setup`'s, and
+`memgineering setup --agent --no-login --hook off` removes the hooks `setup` added and leaves the plugin's.
 
 ## Windows
 

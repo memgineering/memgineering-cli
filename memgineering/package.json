@@ -1,6 +1,6 @@
 {
   "name": "memgineering",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": false,
   "description": "One memory for the AI you connect. Recall, remember, and revise a brain your agents share — stored in your own folder.",
   "license": "Apache-2.0",
@@ -48,7 +48,7 @@
     "semver": "^7.8.4",
     "string-width": "^7.2.0",
     "yaml": "^2.9.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@kordis/api-client": "workspace:*",

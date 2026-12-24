@@ -2,7 +2,7 @@
 name: memgineering
 description: Use whenever the user refers to something they told you before, asks what was decided, tells you something worth keeping, or settles something that should hold next time. The memory lives in their own folder and outlives this session; check it before answering from guesswork, and write to it when you learn something durable.
 type: skill
-version: 0.31.0
+version: 0.32.0
 ---
 
 # memgineering
@@ -23,7 +23,7 @@ file" ends with the task). Judge meaning, then move:
 
 | what the user meant | run NOW |
 | --- | --- |
-| they settled something that should hold beyond this session (however phrased — e.g. "from now on…", "always…", "never…") | `memgineering remember "<their words>" --rule --reason "<why>"` |
+| they settled something that should hold beyond this session (however phrased — e.g. "from now on…", "always…", "never…") | `memgineering remember "<their words>" --rule --dictated --reason "<why>"` |
 | they corrected what you made, for this task (e.g. "again", "no, like this", showed the right way) | `memgineering remember "<what turned out right>" --reason "<their correction>"` — and if the correction is meant to hold beyond this session, that is the row above: add `--rule` |
 | they asked about something that sounds already settled (e.g. "what did we decide", "how do we do this again") | `memgineering recall "<their words>"` FIRST, answer second |
 | they opened vaguely — a new folder, "where were we", picking work back up | `memgineering resurface` FIRST — no query; answer from it |
@@ -36,8 +36,8 @@ session; the question costs a second.
 These are SHELL commands — measured: a model passed one as a skill argument
 and reported success with nothing stored. Done means the CLI printed
 `Remembered.` and an undo id — in a new-layout brain (ten areas),
-`Saved to today's note`. That layout refuses `--rule`: rules and never-store
-items go in with `memgineering import` (`memgineering-rules`).
+`Saved to today's note`, or `Saved as a rule`. Never-store items go in
+with `memgineering import` (`memgineering-rules`).
 
 ## When to reach for it
 

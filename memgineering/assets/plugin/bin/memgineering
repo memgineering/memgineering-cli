@@ -27,6 +27,40 @@
 #
 # Side channel: MEMGINEERING_LAUNCHER_NOTE names a file the CALLER made; the launcher writes its choice there AFTER the call (copy=path|carried|loop|none, path=, rc=)
 # and removes the variable from every environment it hands on. It never runs a copy to learn anything.
+# Only an absolute PATH entry is ever looked in (an empty or relative one, `.` or `./node_modules/.bin`, is a different folder in every working folder).
+# $safe is the PATH's absolute entries, in order: it is what the walks below read, and this launcher's own helper programs (dirname, readlink, head, basename,
+# grep, and ps where it is not the system's own) are found through it too, set as PATH before the first of them runs. The program this launcher starts gets the caller's PATH back, untouched.
+orig_path=$PATH
+# Was PATH in the environment this launcher was started with? A shell that is started without one still has a default of its own, which is not exported:
+# what the launcher starts must then see no PATH at all, as it would have before this walk existed (an empty PATH is not the same thing). The question is put
+# to the system's own `printenv`, which answers for PATH alone (the shell's own listing of what it exports can be made to look like anything by a variable's
+# value). Where there is no printenv at either path, that listing is read instead: right for every ordinary environment, and a variable whose value is
+# shaped like a line of it can still make an absent PATH look present there.
+path_exported=
+for pe in /usr/bin/printenv /bin/printenv; do
+  if [ -x "$pe" ]; then
+    if "$pe" PATH > /dev/null 2>&1; then path_exported=1; else path_exported=0; fi
+    break
+  fi
+done
+if [ -z "$path_exported" ]; then
+  nl='
+'
+  case "$nl$(export -p 2> /dev/null)" in
+    *"${nl}export PATH="* | *"${nl}declare -x PATH="* | *"${nl}export -x PATH="*) path_exported=1 ;;
+    *) path_exported=0 ;;
+  esac
+fi
+# The list is split by hand, one entry at a time, so that nothing in an entry is a pattern (an unquoted split would expand a `*`, `?` or `[` in it) and no
+# shell option or IFS is touched: a program started from here keeps the options it would have had.
+safe=
+walk=$PATH:
+while [ -n "$walk" ]; do
+  d=${walk%%:*}
+  walk=${walk#*:}
+  case "$d" in /*) safe=${safe:+$safe:}$d ;; esac
+done
+PATH=${safe:-/usr/bin:/bin}
 note="${MEMGINEERING_LAUNCHER_NOTE:-}"
 unset MEMGINEERING_LAUNCHER_NOTE
 depth=${MEMGINEERING_LAUNCHER_DEPTH:-0}
@@ -101,13 +135,22 @@ run_child() { # run "$@" as a child, stdin kept, and wait; a hook that is cut of
   # `"$@" <&0 &` copies that /dev/null where bash 3.2 (macOS's /bin/sh) happens to copy the real input but dash (/bin/sh on Debian and Ubuntu)
   # and ksh93 do not: the hook then received nothing. The real input is parked on fd 9 for the one command and given back with 0<&9; the
   # group form `{ ...; } 9<&0` is not used because ksh93 runs it in a subshell, where `wait` cannot see the job. A stdin that is closed is /dev/null.
+  # The caller's PATH goes back to the program with it, as it was: given again when it was in the environment, left out when it was not.
   if (exec 9<&0) 2>&-; then
     exec 9<&0
-    "$@" 0<&9 9<&- &
+    if [ "$path_exported" = 1 ]; then
+      PATH=$orig_path "$@" 0<&9 9<&- &
+    else
+      (unset PATH; exec "$@" 0<&9 9<&-) &
+    fi
     child=$!
     exec 9<&-
   else
-    "$@" < /dev/null &
+    if [ "$path_exported" = 1 ]; then
+      PATH=$orig_path "$@" < /dev/null &
+    else
+      (unset PATH; exec "$@" < /dev/null) &
+    fi
     child=$!
   fi
   wait "$child"
@@ -115,11 +158,10 @@ run_child() { # run "$@" as a child, stdin kept, and wait; a hook that is cut of
   child=
   return $rc
 }
-old_ifs=$IFS
-IFS=:
-for d in $PATH; do
-  IFS=$old_ifs # the list is already split; later code (ancestor_is_self, run_child) must see the ordinary IFS
-  [ -n "$d" ] || continue
+walk=${safe:+$safe:}
+while [ -n "$walk" ]; do
+  d=${walk%%:*}
+  walk=${walk#*:}
   c="$d/memgineering"
   [ -f "$c" ] && [ -x "$c" ] || continue
   [ "$c" -ef "$self" ] && continue
@@ -137,12 +179,19 @@ for d in $PATH; do
   put_note "copy=path" "path=$c" "rc=$rc"
   exit "$rc"
 done
-if ! command -v node > /dev/null 2>&1; then
+node=
+walk=${safe:+$safe:}
+while [ -n "$walk" ]; do
+  d=${walk%%:*}
+  walk=${walk#*:}
+  if [ -f "$d/node" ] && [ -x "$d/node" ]; then node=$d/node; break; fi
+done
+if [ -z "$node" ]; then
   echo "memgineering needs Node.js 20 or newer, and there is no node on this machine's PATH. Install Node.js 20 or newer (https://nodejs.org), then start a new session." >&2
   put_note "copy=carried" "path=$root/bin/memgineering" "rc=69"
   exit 69
 fi
-run_child node "$root/runtime/start.cjs" "$@"
+run_child "$node" "$root/runtime/start.cjs" "$@"
 rc=$?
 case "$rc" in
   126 | 127)

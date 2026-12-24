@@ -5,7 +5,7 @@ published on npm.
 
 | Folder                            | npm package                                                  | Version |
 | --------------------------------- | ------------------------------------------------------------ | ------- |
-| [`memgineering/`](./memgineering) | [`memgineering`](https://www.npmjs.com/package/memgineering) | 0.31.0  |
+| [`memgineering/`](./memgineering) | [`memgineering`](https://www.npmjs.com/package/memgineering) | 0.32.0  |
 
 memgineering gives the AI tools you use one shared memory: a folder of notes
 you own, read and written through one CLI. The package's own README is
@@ -72,16 +72,16 @@ the plugin is in this repository, and name nothing else.
 To check the folder against the registry, from the root of this repository:
 
 ```bash
-npm pack memgineering@0.31.0
-mkdir check && tar -xzf memgineering-0.31.0.tgz -C check
+npm pack memgineering@0.32.0
+mkdir check && tar -xzf memgineering-0.32.0.tgz -C check
 diff -r check/package memgineering && echo identical
 ```
 
 The registry's checksums for that tarball:
 
-- shasum `2e104ee82ce202a3bf5f9142f7a296a69b8eae28`
+- shasum `6597e6bbc35e78fe0aade6a692daaf61c8731098`
 - integrity
-  `sha512-Xl9W8L4PYkA7JhPNKU0lzOHHffp7L2EfG9z3HcI0e0y00Zzjhxtb/l21HMx3w9leziUlzDUyqpQQOKPBWE7vYw==`
+  `sha512-wIvs7TujQE3D4mafHwVUYyRh/uxptegWygLb/9zZMk2a3SoM0X7wl6WYYEDBCn5WXFJmRWsmXko9TPYp0U8VKA==`
 
 Later releases are added as their own commits, so `git log -p memgineering/`
 shows what changed between published versions.

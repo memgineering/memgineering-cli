@@ -156,7 +156,7 @@ the new one, and the old one is brought in at step 5 ("Brains from before").
 
 ```
 memgineering setup --agent --no-login
-memgineering init <empty-folder> --areas --locale <ko|en>
+memgineering init <empty-folder> --locale <ko|en>
 ```
 
 The first installs the guidance and hooks into their tools with no account; the
@@ -165,8 +165,7 @@ a good default) and links it. Notes they already keep in other folders are
 brought in at step 5; those folders are never turned into the brain itself.
 So never `memgineering link` a notes folder in setup: it makes the folder
 itself a brain in the old layout, and on a computer with no old-layout brain
-it refuses and points back here — as `init` without `--areas` does, since it
-makes an old-layout brain too. Everything below works the same, minus the
+it refuses and points back here. Everything below works the same, minus the
 account consents.
 
 `setup --agent` answers the install questions with the defaults (every tool it

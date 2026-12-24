@@ -30,15 +30,14 @@ daily note and answers one line, `Saved to today's note` and the note's path.
 That is a finished save — there is no `Remembered.` and no undo line, so do not
 send it again. `--json` carries `saved: true`, `path` and the change ids —
 `op_ids` on a folder brain, `op_id` on an account brain — which
-`memgineering undo <op>` takes. That layout refuses `--rule`, `--never-store`,
-`--kind` and `--scope`, writing nothing (the refusal names only the flags you
-passed — `--never-store` alone is refused as `--never-store`): a rule is a note
-in the AI rules area,
-`memgineering import --text "<the rule>" --area ai-rules --name "<topic>.md" --by person --reason "<why>"`
-(detail in `memgineering-rules`); a subject never to store is an item of its
+`memgineering undo <op>` takes. There `--rule` writes the text as a note in the AI
+rules area and answers `Saved as a rule` (`memgineering-rules`; the longer form is
+`memgineering import --text "<the rule>" --area ai-rules --name "<topic>.md" --by person --reason "<why>"`).
+That layout refuses `--never-store`, `--kind` and `--scope`, writing nothing (the
+refusal names only the flags you passed): a subject never to store is an item of its
 never-store note (`memgineering import --never-store "<a>,<b>"`, "Storage
-boundaries" below); and the save itself goes without the other two. The rest of this section — scopes, `--rule`,
-`--kind` — is the old layout's.
+boundaries" below); and the save itself goes without the other two. The rest of this section — scopes, `--kind` —
+is the old layout's.
 
 **A note born in a project folder carries that project as its `scope`** — the
 name comes from the folder's binding (`memgineering project` shows it), else the
@@ -76,9 +75,8 @@ question both ways.
 write is refused when nothing names a scope and nothing can be derived — a
 folder that is not a repository and has no bound project. Add `--scope "<the
 project>"` or `--no-scope`, and retry; nothing was written. On a brain in
-the new layout this refusal does not come up: `--rule` itself is refused first,
-with the `import` command that records a rule (`memgineering-rules`) — unless
-an account brain's settings could not be read, when the scope is asked for
+the new layout this refusal does not come up: the rule is written and binds
+everywhere (`memgineering-rules`) — unless an account brain's settings could not be read, when the scope is asked for
 first because that server may be in the old layout. On the hosted API
 (`brain_remember`, or `POST /remember` directly) the same refusal applies with
 no derivation at all: send `scope`, or `"scope": "global"` for one that really
@@ -191,8 +189,7 @@ end.
 they did not want kept.
 
 **If it is a decision rather than a fact** — something they settled and expect to
-hold next time — it takes `--rule` in the old layout, and is a note in the AI
-rules area in the new one. See `memgineering-rules`.
+hold next time — it takes `--rule`, in either layout. See `memgineering-rules`.
 
 **A rule that comes back `rule_pending` is not a rule yet.** On an account
 brain in the new layout a rule is a note in the AI rules area; when
