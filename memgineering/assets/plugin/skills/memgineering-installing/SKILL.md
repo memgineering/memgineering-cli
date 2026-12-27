@@ -165,8 +165,8 @@ servers, other hook events, the user's own writing all survive.
 
 A merge is refused rather than forced when the file on disk cannot take it:
 malformed JSON, a top level that is not an object, a fence marker with no
-matching end. `merge_refused` means fix or move that file — nothing was
-written. `unsafe_package_config` is the other direction: the PACKAGE emitted
+matching end. `merge_refused` means fix or move that file — it was not
+changed. `unsafe_package_config` is the other direction: the PACKAGE emitted
 something that will not be written, and the move is to not install it and tell
 its author.
 
@@ -181,10 +181,15 @@ Every refusal carries a code and a next step. The ones worth recognising:
 | `executable_approval_required` | needs a person at a terminal                              |
 | `dependency_conflict`          | two packages need incompatible versions                   |
 | `merge_refused`                | a file here cannot take the merge                         |
+| `not_utf8`                     | a file here must be saved as UTF-8 first; not changed     |
 | `unsafe_package_config`        | the package emitted something we will not write           |
 | `not_found`                    | check the identifier with `registry search`               |
 
-None of them is fixed by running the same command again. One refusal outside the table is: an
+A refusal is about one package. With dependencies, the package you named is written first, then
+each dependency: when one of them is refused, what came before it stays installed. Say so, and run
+the same pull again once the file is right.
+
+None of them is fixed by running the same command again alone. One refusal outside the table is: an
 `invalid_input` that says `installed <package> … but could not record it`. Another `memgineering`
 process held the install record, the files are already written, and the same `registry pull` writes
 them again and records them (a dependency tree that was refused part-way is finished the same way).

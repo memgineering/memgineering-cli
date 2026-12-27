@@ -345,6 +345,55 @@ it>"`.
 
 This rewrites only the memory block in frontmatter. The prose is the user's;
 neither the command nor you should rewrite it uninvited.
+The title stays too: when the answer names a title that recall still shows
+(`title_kept` under `--json`) and it states the old fact, run the revise again
+with `--title "<the new title>"`. The prose stays as it was, and recall says above
+its lines that they may be older than the claim, with the claim's date.
+
+### When the person changes something they settled before
+
+They rarely announce it: "the courier only comes at noon" can overturn a
+decision without a word like "instead". So recall the subject before you save, and change
+a card only when it STATES the old decision. A card that is merely about the same
+subject stays as it is.
+
+What the old decision is kept in decides the step:
+
+| the old decision is | do this |
+| --- | --- |
+| a note that holds this one conclusion | `memgineering revise <ref> --claim "<what holds now>" --reason "<why>"`, and no second note |
+| one of several facts in a note | never `revise`: its one claim then stands first for every question about the other facts. `memgineering remember "<what holds now> (before: <the old words>)" --reason "<why>"` |
+| a line of a day (the card's title is a date) | the same: never `revise` a day, save the new line with the old words behind it |
+| a rule, alone in its note | `memgineering remember "<the new rule>" --rule --dictated --reason "<why>"`, then `memgineering retire "<the old note>" --reason "replaced"` |
+| a rule in a note with other rules | the same, but **`retire` switches off every rule in that note, without a warning**. Read it first (`memgineering open "<the old note>" --detail full`), save each rule that still holds as a rule of its own, and only then retire |
+| in several cards | change each one that states it, by its own row |
+| not found | nothing to change: save as usual |
+
+Leave the old decision alone when the new words are an exception or a condition
+("if it rains", "this Friday", "only for the big order"): both hold, so save the new
+one beside it. The same for a rule that is somebody else's or another project's:
+say what you found and ask.
+
+- **A step that waits.** Where the brain asks before a change, the new rule goes
+  in and `retire` is refused: now BOTH rules bind. Do not stop there. Tell the
+  person, ask, and run the same `retire` with `--confirmed` after their yes. On a
+  no, take back every rule you just saved, the kept ones too, each by its own id:
+  `memgineering undo <op_id>`, from `memgineering log`. A bare `undo` takes back
+  only the last one, and the new rule would stay in force.
+- **A rule bound to one project** (its line in `memgineering rules` names the
+  project): the new rule binds everywhere until you give it the same one,
+  `memgineering rescope "<the new note>" --scope "<the project>"`. The same for
+  every other rule you save anew.
+- **An old-layout brain** keeps a rule as a note marked `a standing decision`,
+  in any folder. It is a rule all the same: new rule, then `retire`, never only
+  `revise`. There `remember --rule` wants `--scope "<project>"` or `--no-scope`:
+  take the old rule's.
+- **Keep whose words they were.** A rule the person gave you is saved anew with
+  `--dictated`, as the new one is; without it their own rule becomes your text, and
+  the brain's permissions treat it differently. No `--dictated` on a rule you had
+  worked out yourself, nor on a text with "(before: …)": those words are yours.
+- **After changing a rule, run `memgineering rules`.** The new one is there, the
+  old one is not, and every other rule still is.
 
 ## Retiring versus expiring versus excluding
 
@@ -754,6 +803,44 @@ the person whose brain this is already decided, so:
   at every door. On a new-layout brain an item already on the never-store list
   refuses the save even when you declare it again; only the sentence that
   declares a new item may name it.
+- **Words a note declares in its frontmatter hold while that frontmatter does not
+  read** (an open quote, a repeated key, a limit passed). If a refusal names such
+  a note, tell the person which note it is: fixing its frontmatter, not rewording
+  your text, is what settles it.
+- **`boundary_refused` that says a note "cannot be read" is not about your text.**
+  Read which note it names. If it is the one you sent, only that one was refused:
+  it holds a `never_store` entry in frontmatter that is broken near the line named.
+  Mend the lines between its `---` marks, or take the entry out if it was not
+  meant as a list, and send it again; in a `push` the others went up. If it is
+  another note, every save waits for it. In a folder brain say: "The note X may
+  list words that must never be saved, but the lines between its --- marks cannot
+  be read, so nothing can be saved until you fix them or leave the note out with
+  `memgineering exclude X`." In an account brain nothing mends those lines: the
+  person moves the note to the trash on the website, or it is excluded, or the
+  undo that brought it back is undone. Reading goes on. The words and the note are
+  theirs: do not change, drop or exclude them unless they say so.
+- **`boundary_refused` that says a note "lists what this brain must never hold, and …"**
+  names a note of a folder brain that is not read at all: a password or key stands in
+  it, its name looks private, it or its folder is a link or cannot be opened, or a cloud
+  drive keeps the file. Your text was not judged, and every save waits. Tell the person
+  the sentence in the hint and what settles it; do not move, rename or exclude the note
+  yourself, and do not open it to look for the key. If the note is gone for good, the
+  hint says how its words move into a new note (`remember … --never-store`, saved even
+  now) before the old one is left out.
+- **`vault_unreadable` that names a note** means that one file cannot be read, so nothing
+  that reads the notes goes on. The hint says what the person does about it.
+- **A change refused because of the frontmatter's size, nesting or form** says which
+  limit and what to change, and wrote nothing. The note can still be opened, and its
+  text edited; the lines to fix are the person's own, so ask before touching them.
+- **`not_utf8` means the file is not saved as UTF-8**, for example a note from an
+  older Korean Windows editor. Changing it would replace the characters that cannot
+  be read, so it was left as it is; `recall` and `open` still read it. Tell the person
+  which file it is: they save it as UTF-8 in an editor that shows its text correctly,
+  then run the same command again. Do not copy its text into a new note yourself: what
+  you see already has characters missing.
+- **`server_busy` and `computer_busy` say nothing about the note.** Nothing was
+  written because there was no time to read it. Leave the text as it is, wait about
+  ten seconds and send the same thing again; do not shorten or repair anything.
 - The never-store list screens every text a write stores: the body, the path,
   and the names and values of properties (`salary: 85000` stores "salary").
   An undo is screened against the list as it stands when you undo, not as it

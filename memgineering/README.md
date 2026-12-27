@@ -19,13 +19,31 @@ npm i -g memgineering
 memgineering setup-state                # the setup steps, in order — the memgineering-setup skill walks them
 ```
 
-Notes you already keep are copied into the brain during setup; the folder they
+The first connection asks where the memory lives, whether memgineering may update
+itself and add hooks, and for one thing to remember. Nothing is switched on that
+you were not asked about. The brain, the AI tools and that first memory then go in
+with one command, or two with a sign-in between them:
+
+```bash
+# on this computer only
+memgineering setup --agent --no-login --folder ~/memory --locale en --hook on --auto-update on --first "…"
+
+# on an account
+memgineering setup --web --hook on --auto-update on
+memgineering setup --agent --brain "Memory" --locale en --first "…"
+
+memgineering setup --check              # does it work here, tool by tool
+memgineering setup --undo               # take back what setup put into the tools
+```
+
+Notes you already keep are copied into the brain afterwards; the folder they
 are in is left as it is.
 
 </details>
 
 **Installed it yourself in a terminal?** Then tell your AI: "install and set up
-memgineering". npm 11.16 and later hold install scripts back until you approve
+memgineering", or run `memgineering setup` and answer it yourself: it shows what it
+would write and switch on, and asks before it does. npm 11.16 and later hold install scripts back until you approve
 them (`npm warn allow-scripts … memgineering`), so the line that says this at
 install time may not appear. Nothing is broken and nothing needs approving:
 the first `memgineering` command you run in a terminal says it instead.
@@ -53,13 +71,23 @@ host does); it keeps its working files in `~/.memgineering`, which stay when the
 back. On Codex the plugin's hook also keeps one small file in the plugin's data folder.
 
 Codex runs your AI's commands without the network and without writing outside the folder you work
-in, unless you allow a command, so it asks you when memgineering saves a note. When Codex asks and
-you choose not to be asked again, memgineering may run that one command without asking from then on,
-also after it updates itself and while the plugin is switched off. To take that back, delete the
-line that names memgineering in `~/.codex/rules/default.rules`. Allowing `remember` allows it with
-any of its options, also one that names another brain. Allowing the path alone allows every
-memgineering command. If the path of your Codex folder holds a space or another special character,
-Codex asks before every save and cannot remember your answer.
+in, unless a command is allowed to. Saving a note needs that. Who allows it depends on your version
+of Codex and on your settings: Codex asks you, or a reviewer of its own decides without asking you.
+With an OpenAI sign-in and nothing set, codex-cli 0.180.0 did the second when we ran it.
+
+To be asked, type `/permissions` in Codex and choose "Ask for approval"; in codex-cli 0.180.0 that
+holds for the one session. To be asked in every session, set `approvals_reviewer = "user"` in
+`~/.codex/config.toml`, above the first line that begins with `[`: if a line there already begins
+with `approvals_reviewer`, change that line; only if there is none, add it at the very top. With two
+such lines Codex does not start.
+
+When Codex asks and you choose not to be asked again, memgineering may run that one command without
+asking from then on, also after it updates itself and while the plugin is switched off. To take
+that back, delete the line that names memgineering in `~/.codex/rules/default.rules`. Allowing
+`remember` allows it with any of its options, also one that names another brain. Allowing the path
+alone allows every memgineering command. If the path of your Codex folder holds a space or another
+special character, Codex asks before every save and cannot remember your answer, where it is you
+that it asks.
 
 Either the plugin or `memgineering setup` is enough for a tool. With both in one tool, one copy
 of the session-start hook prints the page per firing as a rule, and a finished conversation is
@@ -79,8 +107,8 @@ the one to update in its first lines, once a day.
 
 **What happens to a conversation.** The end-of-conversation hook is on where the plugin is installed
 (on Codex, once you trust its hooks), and where `memgineering setup` has added it to Claude Code or
-Codex: at a terminal `setup` asks you a hook question, and when an AI agent runs it or `setup --web`
-runs with nobody to ask, the hook is on unless the answer is `--hook off`, and `setup` says so. When
+Codex: at a terminal `setup` shows you what the hooks do and asks first, and when an AI agent runs it or `setup --web`
+runs with nobody to ask, the hook stays off until you have answered `--hook on`, and `setup` says so. When
 a conversation ends, the hook reduces it to what you said and the answer each turn ended with, with secrets masked. In a folder brain, and in an account brain whose
 account has not agreed to processing by an outside AI, that text stays on this computer for 30 days by
 default and is never searched. Only when the brain is an account brain in the new layout and the account
@@ -279,10 +307,10 @@ can use, mail support@memgineering.com from the address on the account.
 
 **System**
 
-|          |                            |
-| -------- | -------------------------- |
-| `setup`  | install into your agents   |
-| `update` | update memgineering itself |
+|          |                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| `setup`  | install into your agents; `--dry-run` shows the files, `--check` tests it, `--undo` takes it back |
+| `update` | update memgineering itself                                                                        |
 
 Every command takes `--json`.
 

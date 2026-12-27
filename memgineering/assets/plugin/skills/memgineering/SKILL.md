@@ -2,7 +2,7 @@
 name: memgineering
 description: Use whenever the user refers to something they told you before, asks what was decided, tells you something worth keeping, or settles something that should hold next time. The memory lives in their own folder and outlives this session; check it before answering from guesswork, and write to it when you learn something durable. On Codex, if this session did not show the memgineering guide, the plugin hooks have not been reviewed yet, so the user opens /hooks and trusts them, once at install and again after every plugin update.
 type: skill
-version: 0.32.0
+version: 0.33.0
 ---
 
 > **On Codex, when the shell does not find `memgineering`:** run it by its full path: `~/.codex/plugins/data/memgineering-memgineering/memgineering` (`$CODEX_HOME` in place of `~/.codex` when it is set) if that file exists, otherwise `bin/memgineering` in this plugin's folder, the folder that holds `skills/`. When its answer says that Codex's sandbox stopped it, do what that answer says.
@@ -25,10 +25,11 @@ file" ends with the task). Judge meaning, then move:
 
 | what the user meant | run NOW |
 | --- | --- |
+| what they say differs from something settled before, announced or not | `recall` it FIRST, then change the old one too; `retire` switches off a WHOLE note: `memgineering-writing`, "Changing a conclusion" |
 | they settled something that should hold beyond this session (however phrased — e.g. "from now on…", "always…", "never…") | `memgineering remember "<their words>" --rule --dictated --reason "<why>"` |
 | they corrected what you made, for this task (e.g. "again", "no, like this", showed the right way) | `memgineering remember "<what turned out right>" --reason "<their correction>"` — and if the correction is meant to hold beyond this session, that is the row above: add `--rule` |
-| they asked about something that sounds already settled (e.g. "what did we decide", "how do we do this again") | `memgineering recall "<their words>"` FIRST, answer second |
-| they opened vaguely — a new folder, "where were we", picking work back up | `memgineering resurface` FIRST — no query; answer from it |
+| they asked about something that sounds already settled (e.g. "what did we decide"), or you need their setup or preferences | `memgineering recall "<their words>"` FIRST, answer second |
+| they opened vaguely — a new folder, "where were we" | `memgineering resurface` FIRST — no query; answer from it |
 
 When the words could mean just-this-task or from-now-on, do not guess a
 binding rule: record it WITHOUT `--rule`, do the task, and ask in one line
@@ -43,9 +44,6 @@ with `memgineering import` (`memgineering-rules`).
 
 ## When to reach for it
 
-- **Anything that sounds already settled** — a past decision, their setup, their
-  preferences, or before repeating advice you have no evidence they wanted:
-  `memgineering recall "<their words>"`
 - **Write it down when any of these happens** — something turned out to work a
   particular way; a choice got made, by them or by you; an attempt failed, and
   what finally worked instead; they looked at what you did and said it was

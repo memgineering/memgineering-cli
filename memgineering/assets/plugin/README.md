@@ -1,7 +1,7 @@
 # memgineering plugin
 
 The plugin form of memgineering for Claude Code and Codex: the nine `memgineering-*` skills, the
-hooks and the guide, installed the way plugins are installed. Version 0.32.0; it is generated from
+hooks and the guide, installed the way plugins are installed. Version 0.33.0; it is generated from
 the same files the `memgineering` command ships. It carries its own copy of that command, so nothing
 else has to be installed but Node.js 20 or newer.
 
@@ -22,11 +22,17 @@ else has to be installed but Node.js 20 or newer.
 A `memgineering` command that the tool's own PATH already finds (one installed with `npm i -g memgineering`)
 is used instead of the carried copy, at every call; the carried copy runs only where there is none.
 
-## When Codex asks you
+## Who allows a save in Codex
 
-Codex runs your AI's commands without the network and without writing outside the folder you work in, unless you
-allow a command. So it asks you when memgineering saves a note, and with a brain on your account also when it reads
-one.
+Codex runs your AI's commands without the network and without writing outside the folder you work in, unless a
+command is allowed to. Saving a note needs that, and with a brain on your account reading one does too.
+
+Who allows it depends on your version of Codex and on your settings: Codex asks you, or a reviewer of its own
+decides without asking you. With an OpenAI sign-in and nothing set, codex-cli 0.180.0 did the second when we ran it.
+To be asked, type `/permissions` in Codex and choose "Ask for approval"; in codex-cli 0.180.0 that holds for the
+one session. To be asked in every session, set `approvals_reviewer = "user"` in `~/.codex/config.toml`, above the
+first line that begins with `[`: if a line there already begins with `approvals_reviewer`, change that line; only
+if there is none, add it at the very top. With two such lines Codex does not start.
 
 When Codex asks and you choose not to be asked again, memgineering may run that one command without asking from
 then on, also after it updates itself and while the plugin is switched off. Allowing `remember` allows it with any
@@ -34,7 +40,7 @@ of its options, also one that names another brain. Allowing the path alone allow
 To take an answer back, delete the line that names memgineering in `~/.codex/rules/default.rules`.
 
 If the path of your Codex folder holds a space or another special character, Codex asks before every save and
-cannot remember your answer.
+cannot remember your answer, where it is you that it asks.
 
 ## What happens to a conversation
 

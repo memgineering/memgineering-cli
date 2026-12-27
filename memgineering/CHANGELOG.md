@@ -9,6 +9,297 @@ upgrade and by agents summarising a release, and both re-render it in whatever
 language the reader wants. The bilingual rule the monorepo applies to
 `@rayul/kordis` does not extend here.
 
+## [0.33.0] — 2026-12-28
+
+### Added
+
+- **From nothing to a first memory in one or two commands.** `setup --agent --folder
+  <folder> --first "<their words>"` makes the brain on this computer, sets the AI tools up
+  and keeps the first memory; with an account, `setup --web` for the sign-in and then
+  `setup --agent --brain <name> --first "<their words>"`. With `--hook on`, the next session
+  in Claude Code and Codex starts with it.
+- **`memgineering setup` at a terminal is one screen and one answer.** It shows every file
+  it would write, everything it would switch on and how to undo it, then asks once: yes
+  with the memory in your account, yes on this computer only, one by one, or no. The
+  sign-in, the brain and a first memory follow in the same run. It speaks Korean or
+  English, as your terminal does; what an AI agent runs stays English. `--dry-run` lists
+  each file by its path.
+- **`setup` names an AI tool that is installed and was never opened**, instead of saying
+  that there is none. The brain and a first memory can be made before any tool is there:
+  `setup --agent --folder <folder> --first "<their words>"`, or the screen at a terminal.
+- **`memgineering setup --check`** says for each AI tool whether it is connected, whether a
+  brain answers, and the one thing to do when something is missing. It changes nothing.
+- **`memgineering setup --undo` takes back what `setup` put into your AI tools.** The
+  guide, the skills and the hooks come out of Claude Code, Codex, Antigravity CLI and
+  Grok, and the rest of each file stays as it is. It shows the list and asks first; run by
+  an agent it changes nothing without `--confirmed`. What you wrote in those files since
+  stays, and a guide or skill you edited is left and named. Your brains, your sign-in and
+  the plugin are not touched. No copy of your files is kept for this.
+
+### Changed
+
+- **A note's frontmatter has more limits, and its never-store words hold when it
+  cannot be read.** Frontmatter may be 100,000 characters long, nest 200 levels
+  deep and hold 1,000 YAML errors, and must be readable within 2 seconds; with
+  anchors, aliases, tags or YAML's other rarer forms it may be 20,000 characters
+  long. Written out in full, its aliases, merge keys and keys that are lists or
+  mappings may add 200,000 values, and its mappings of more than 500 entries may
+  hold 10,000 entries together. Notes people write stay far below all of these.
+  A note over a limit keeps its text and can be opened, edited, moved and
+  deleted; its fields are not read, and a change to them is refused with what to
+  change. A package source, the rules file of a folder brain and a YAML config
+  that `registry pull` merges are held to the same limits. The words a note
+  lists under `never_store` now stay in force while its frontmatter cannot be
+  read, for whatever reason; before, one slip in another line switched them off.
+  An account brain does not store a note whose list cannot be read: the refusal
+  names the line, and `push` prints it and carries the other notes up. Where
+  such a note is there all the same — a file edited by hand in a folder brain of
+  the old layout, or one that an undo or the trash brought back — saving waits,
+  and the refusal names the note and what ends it: mend the lines between its
+  `---` marks, leave it out with `memgineering exclude`, or move it to the
+  trash. `resurface` says it too for a folder (`never_store_unread` under
+  `--json`). The same now holds in such a folder for a note that is not read at all
+  without your having chosen that: a password or a key in it, a name that looks
+  private, a link in its place or its folder's, a folder that cannot be opened, or a
+  file that iCloud Drive keeps. Before, its words stopped holding, and nothing said so.
+  Deleting the note, or leaving it out with `exclude`, `.memgignore` or `.memgdeny`,
+  still ends its list. A note whose file cannot be read is named, with what to do
+  (`vault_unreadable`). A `revise` or `retire` refused because of the frontmatter says why
+  instead of answering with a server error, and `import --project` no longer
+  stops at a line such as `note: *important`. The index of a folder is rebuilt
+  once, on the first command.
+  The time limit is held against a text only when the time was spent on it. When
+  the computer was busy with other work, a command says that on stderr, tries again
+  for up to ten seconds, then gives up (`computer_busy`, or `server_busy` from an account
+  brain), changes nothing, and can be run again as it was. `rules`, `recall`,
+  `resurface`, `open`, `evidence` and `consolidate` answer with what they could
+  read, and say which notes are missing (`not_read_now` under `--json`). A change
+  to a note, and `registry publish`, read the note itself and never go by such an
+  answer; `import` answers for each file.
+- **`setup` switches on nothing you were not asked about.** Auto-update and the hooks used
+  to come on when an agent ran `setup` without an answer for them, and the report said so
+  afterwards. They now stay off, `setup` says what each one does, and it asks again on
+  every run until there is an answer. A computer that is already set up keeps what it has.
+- **`memgineering setup` run again on a computer that is already set up says so
+  in a few lines.** "Already set up — Claude Code, Codex are up to date, and no
+  file of theirs was changed." takes the place of the whole first-install report,
+  with a line naming any answer the run recorded.
+- **An AI agent is told that three answers are yours before it sets anything up.** Asked to
+  "install and set up memgineering", an agent could choose the place of the memory and every
+  switch by itself. The notice after the install, `setup --help` and the bare command now say
+  that being asked to set it up does not answer them, the run that makes the brain says what
+  it was set up with, and `setup --web` names the one command that follows the sign-in.
+
+### Fixed
+
+- **A session-start hook ended by its own time limit no longer leaves its claim behind.** When the limit
+  struck just after the claim file was made, the file stayed, and the same session firing again with
+  the same source within a quarter of a second showed no page.
+- **`memgineering login` signs you in again after a sign-in has ended.** After `logout --all`,
+  "disconnect everything" or an end from another computer, every command said "sign in again:
+  `memgineering login`", and `login` answered "Already signed in" and did nothing. It now asks
+  the server, says that the earlier sign-in had ended and starts a new one. Until you approve it,
+  commands that need the account stop and show its code and link, `setup` with `--first` too, and nothing
+  is saved anywhere else. Plain `setup` still brings your AI tools up to date and shows the same code
+  and link. The first command after your approval collects the new sign-in. The brain this computer reads and your linked folders stay. A
+  conversation that ends meanwhile stays on this computer, for the account whose brain is read here.
+  If the new sign-in is for another account, an upload chosen for the first one is not offered or
+  sent with it: `push` refuses that folder and says what to ask. When the
+  server cannot be reached, `login` still says "already signed in" and adds that it could not check.
+- **A registry sign-in that is missing or has ended is told with the way out that works**:
+  `memgineering logout`, then `memgineering login`. The messages named `login` alone, which did
+  nothing while the brain's sign-in still worked. They also say that `logout` ends this
+  computer's sign-in to the brain.
+- **Two commands at the same moment both get a sign-in you have just approved.** One of them could
+  say that the sign-in was used up already.
+- **A sign-in that waits for your approval survives a bad minute of the server.** Too many
+  requests, a server error or the page of a Wi-Fi network threw it away; now it waits on, and
+  a silent server holds a command for five seconds. When the approved sign-in cannot be stored
+  on this computer, it is ended again and you are told, and `logout` while another command is
+  collecting one leaves no sign-in behind.
+- **`logout`, then a new `login`, while another command is still collecting the first sign-in**
+  leaves only the new one. The first could come back and take its place. A command that takes
+  an older sign-in away can no longer take a newer one with it.
+- **A state folder that cannot be written is told with what to do about it**, not with the
+  bare system error, and plain `memgineering login` says to run any command after the approval;
+  it said that it was waiting, and did not.
+- **A lock file that cannot be deleted no longer makes a command run for ever.**
+- **A note with a value that cannot be written as text no longer stops a command.**
+  The value is left out, `link` and `reindex --json` name the field, and the rest
+  of the note is read.
+- **Leaving `setup`'s questions with Ctrl-C installs nothing.** It used to go on with
+  auto-update and the hooks switched on.
+- **An AI tool you did not say yes to is left alone.** A later run that only changed an
+  answer put the guide and the hooks into a tool you had left out, and into one you opened
+  for the first time since. Both are now named and not touched, until a run names them with
+  `--tools` or you say yes in your own terminal. `--leave-out <tools>` records a no
+  to a tool that is not set up yet.
+- **A sign-in page confirmed by another account is told to you.** The computer stayed signed
+  in to its own account, and the next command went on with it without a word. That command
+  now stops once and says how to choose, and `setup --web` says whose sign-in is here.
+- **A new brain is refused inside memgineering's own state folder** (`setup --folder` and
+  `init`), where its person would not find it, and `pull` starts no copy in a new or empty
+  folder there. What is there already works as before.
+- **`setup` keeps a linked instruction or settings file a link.** A `CLAUDE.md` that
+  pointed into a dotfiles folder was replaced by a file of its own; the guide now goes
+  into the file it points at, one file linked for two tools holds one guide, and a link to
+  nothing is left alone and named. `setup` also
+  leaves the file's permissions as they were; it made them readable by their owner only.
+- **A guide or skill behind a link is finished once it is in place.** After `setup` had written into
+  a linked folder, `setup-state` went on saying that a file behind a link was waiting, with no way
+  to end it. Now the text behind the link is compared: this release's is finished, and an older one
+  names the command that brings it up to date (a session start still writes through no link). A
+  link that leads to nothing is said with what to do: once at the start of a session, and by
+  `setup-state` and `setup --check` for as long as it is there. One file linked for two tools
+  counts as current for both, in `setup --check` too.
+- **`setup --undo` says why it leaves a skill behind a link**: `setup` has no note of making the
+  file there, so it may be yours, and you can delete it by hand.
+- **`setup` no longer overwrites a file it could not read.** An instruction or settings
+  file that this user may not read counted as missing and was replaced; one that is not
+  UTF-8 text was rewritten with its characters lost. Both are now left alone and named.
+- **The refresh at the start of a session leaves a file that is not UTF-8 as it is.** After an
+  upgrade it brought our part of an instruction file up to date, and in a file in CP949 or UTF-16,
+  or with one damaged character, it replaced the person's own characters while doing so; the
+  refresh of the hooks in a settings file did the same. Now neither writes there. An instruction
+  file or skill is said once at the start of a session and by `setup-state` and `setup --check`
+  while it lasts, with what to do: save it as UTF-8, then run `setup`. What was replaced before
+  cannot be brought back by memgineering.
+- **No command rewrites a file of yours that is not UTF-8.** In a brain in a folder, `revise`,
+  `remember` and the other changes to a note that is already there, `exclude`, `sync-rules` and a
+  changed setting; `cleanup off` and `on` in a tool's settings; `registry pull` in a file it merges
+  into: each wrote the file back with every character it could not read replaced, said nothing, and
+  `undo` did not bring the characters back. Now the command stops with `not_utf8`, leaves the file
+  byte for byte as it is, names it and says what to do: save it as UTF-8, then run the command
+  again. Such a note is still found and read. Deleted, it comes back from the trash as it was.
+  In a run over several notes (`tidy apply`, `retract`) the others go on, and the answer names it.
+- **A note that is not UTF-8 is no longer copied with characters missing and called done.** `import`
+  and `push` of a folder leave it out, count it as not brought in and say what to do;
+  `add --text-file`, `revise --input`, `base-write --input`, `publish` and a plan file for `tidy`
+  refuse such a file. `old-brains delete` and `cleanup delete` name the notes this is about, also in a
+  dry run, and refuse `--no-backup` while there are any: what is on the disk is the only good copy.
+  A copy that an earlier version brought in is not repaired: save the original as UTF-8 and import it
+  again under another name.
+- **`setup` and `--hook off` keep what is yours in a settings file.** Another command in
+  the same hook group was dropped, a number too long for a program to hold was rounded,
+  and a hook command you had changed was replaced or removed.
+- **`memgineering setup` no longer says "Ready to use now" when nothing can be
+  remembered yet.** On a new computer it said "recall, remember and the hooks all
+  work" while no brain was connected, and the next `remember` was refused. It now
+  says "Not ready yet", what is missing (no brain, a folder that is not there, an
+  ended sign-in, another account's brain) and the one thing that comes next.
+  "Ready to use now" is printed only where a brain answers and can be written to.
+- **`memgineering setup --web` keeps the answers you give it.** `--tools`,
+  `--hook`, `--auto-update` and `--error-telemetry` were ignored there without a
+  word, so `setup --web --hook off` switched the hooks on after the sign-in. A
+  value that cannot be used is refused before the sign-in page opens, and an answer
+  you change while the page is open is the one that counts. `setup
+  --web --dry-run` is now a dry run; it opened the page and installed.
+- **A card shows the part of a long line that answers the question.** A line of
+  more than 200 characters was always shown from its beginning, so the card of a
+  note that is one long line printed its summary twice and left out the words
+  the question asked about. It now shows the part around those words, with "…"
+  where text is left out, and nothing when the summary already shows it.
+- **A card says that a note's text may be older than what the note concludes.**
+  `revise --claim` changes the conclusion and leaves the text alone, so a card
+  could show the new date and, under "From the note", the old one. When the claim
+  carries a date, the lines now stand under "From the note, whose text may be
+  older than the line above (dated 2026-12-20):". Cards, `open` and `resurface`
+  carry that date as `claim_date` in the JSON.
+- **`revise` names the title that recall goes on showing.** A title stays as it
+  is unless `--title` changes it, also when it states the old fact; the answer
+  now says so (`title_kept` under `--json`).
+- **A recall that read an archive says so before its cards.** A brain kept
+  read-only after a move answers a question as it always did, with what it held
+  then. `memgineering recall` now says first that it is an archive, where it was
+  moved and how to ask there, for a brain on the account and for one in a folder
+  (`archive` under `--json`). Until now only a session start said it.
+- **The first `revise` of a note without frontmatter can be undone on an account
+  brain.** It was refused with "does not carry a reverse patch". An `undo` also
+  gives back dollar signs in a claim as they were, on either kind of brain.
+- **An error report no longer carries sign-in tokens.** With
+  `--error-telemetry on`, a report carries a short piece of the error message. A
+  server's answer can repeat the token it was sent, and Node repeats a header it
+  refuses (a stored token with a line break in it), so that piece could hold a
+  token. Tokens, sign-in codes and whatever follows `Bearer` are now replaced with
+  `<token>`, `<jwt>` or `<code>` before the message is shortened. Error reports are
+  off unless you turned them on.
+- **A failure shows `<token>` in place of a token**, in the terminal and with
+  `--json`: the error a command ends with, a failure inside a command's own output
+  (`setup-state`, `setup`, `create`, `push`, `tidy apply`), and a sign-in that was
+  just being collected. The other words, the error code, the hint and the exit code
+  are as before; a message of more than 100,000 characters ends there, and so does a
+  registry's whole answer, with a hint that says so.
+- **With error reports on, a very long error message no longer delays the exit.**
+- **The READMEs say who allows a save in Codex.** They said that Codex asks you. Depending
+  on its version and your settings, Codex asks you, or a reviewer of its own decides without
+  asking you; codex-cli 0.180.0 did the second with nothing set. To be asked, type
+  `/permissions` in Codex and choose "Ask for approval"; in codex-cli 0.180.0 that holds for
+  the one session. To be asked in every session, set `approvals_reviewer = "user"` in
+  `~/.codex/config.toml`, above the first line that begins with `[`: if a line there already
+  begins with `approvals_reviewer`, change that line; only if there is none, add it at the
+  very top. With two such lines Codex does not start. What memgineering does is unchanged.
+- **`registry publish` says how to write a tag it refuses**: small letters a to z and digits,
+  single hyphens between them, a number in quotes. The hint named a file of our source code, for
+  other fields too.
+- **A sign-in token goes to the server it was meant for, and to no other.** When a
+  server's address answers with another address, `memgineering` no longer sends the
+  request on; none of our servers answers a command that way. The command ends with
+  `server_unreachable`, says that nothing was sent to the other address and what to
+  check: a network that asks for its own sign-in page, a proxy, or
+  `MEMGINEERING_API_URL`. Your sign-in stays as it was, and a sign-in that is waiting
+  for your approval can still be finished. `login` and `setup`, with `--web` too, say so
+  at once instead of waiting on.
+- **Tidying a very long conversation no longer loses its beginning.** One too long to be
+  read at once is handed to your AI from its end. `memgineering tidy done` then deleted
+  all of it, also the beginning that nothing had read; for a conversation kept only on
+  your computer that was the only copy. Versions up to 0.32.0 did this. Now it forgets
+  only what was handed over, keeps the rest for the next time and says so
+  (`kept_in_part`). The same command twice, or one that names a conversation your AI was
+  never given, deletes nothing (`not_handed_over`). A conversation that an older version
+  handed over has to be handed over once more before it can be forgotten. Do not go back
+  to 0.32.0 or older after this update: its `tidy done` deletes a beginning that was kept.
+- **Your never-store list now holds for all of a long conversation.** When your AI tidies
+  your brain (`memgineering tidy material`), it could be shown a part of a line that
+  touches something on that list. It no longer is.
+- **A conversation that may not be shown no longer hides the older ones.** When a long one
+  was withheld for your never-store list, older conversations could expire without ever
+  reaching your AI. Now they reach it, and the answer still says that something was withheld.
+
+### Agent guidance
+
+Restart your agent sessions after the upgrade so they load the new text.
+
+- `memgineering-tidy` says what `tidy done` forgets and what it keeps.
+- `memgineering-writing` says what to do when a refusal names a note whose
+  frontmatter does not read, or a frontmatter limit, that `computer_busy` and
+  `server_busy` mean waiting, not changing the note, and to look at the title a
+  `revise` left as it was. `memgineering-recall` says how to read a part of a
+  long line, text that may be older than the note's claim, and an answer from an
+  archive.
+- `memgineering-writing`, `memgineering-cleanup`, `memgineering-installing` and
+  `memgineering-setup` say what `not_utf8` means and what the person does about it.
+- `memgineering-installing` says what stays when a dependency is refused: the package you named was
+  written before it.
+- `memgineering-setup` starts with a short first connection: the questions in one
+  message, one or two commands, and the first memory. The interview and bringing notes in
+  follow it, at once or on another day.
+- `memgineering-setup`: `setup --undo` shows what would go, `--undo --confirmed` does it
+  after the person's yes, and it is not "delete my memory". `memgineering-cleanup`, which is
+  for what other tools left, sends you there for memgineering's own guide and hooks.
+- `memgineering-setup`: what the person already decided goes with the command,
+  `memgineering setup --web --auto-update <on|off> --hook <on|off>` (and
+  `--tools`), and "Not ready yet" with its `Next:` line says what is missing.
+- `memgineering-setup` says that an error report carries no tokens or sign-in codes.
+- `memgineering-setup` says when a file behind a link waits and which command ends it, and what
+  to do about a file that is not UTF-8.
+- `memgineering-setup` says that in Codex a save has to be allowed first, that this may be
+  Codex's own reviewer and not the person, and how the person chooses to be asked.
+- **When you change something you had settled before, agents are told to change the old
+  decision too**, not only to save the new one beside it. The guide's first reflex says to
+  recall it first; `memgineering-writing`, "Changing a conclusion", gives the step for a
+  note, a line of a day, and a rule, and warns that `retire` switches off every rule in a
+  note. The session page's last line says the same in short.
+
 ## [0.32.0] — 2026-12-24
 
 ### Changed
@@ -1357,8 +1648,12 @@ Restart the agent session after upgrading to pick up the new text.
   and English, and from 2027-01-02 each page shows the edition now in force
   beside the new one. The new edition adds ChatGPT (OpenAI) as a chat app that
   can be connected, with the same two consents as the other chat apps
-  (provision to a third party, and transfer abroad); the Terms' articles do not
-  change. An account can be deleted before or after 2027-02-01 (`memgineering
+  (provision to a third party, and transfer abroad). In the Terms, Article 8
+  paragraph 2 changes: while the server does not organise, or when a
+  conversation could not be sent, a reduced copy of a conversation held on your
+  computer also stays on that computer (section 4-7 of the Privacy Policy).
+  *Corrected on 2026-12-25: this entry said that the Terms' articles do not
+  change.* An account can be deleted before or after 2027-02-01 (`memgineering
   delete-account`, or email support@memgineering.com).
 
 - **`init --areas` makes the new brain this machine's default**, over an old

@@ -82,7 +82,10 @@ memgineering tidy material --json
 
 Lines that touch an item of the never-store list are replaced by a withheld
 mark and cannot be quoted. `left_out` counts older conversations that did not
-fit; they come next time.
+fit; they come next time. A conversation with `truncated: true` was handed over
+only from its end: file from that end, and `tidy done` forgets just that part.
+The beginning stays kept and comes with the next `material`, so run it again and
+go on until none is left.
 
 Notes the person excluded are never in `notes`, so a plan cannot name them. A
 conversation kept from a folder they excluded — even one excluded after it was
@@ -193,9 +196,13 @@ memgineering tidy done <id> <id>
 ```
 
 That removes only the kept copy on this computer, and only for this brain; the
-notes written from it stay. A conversation you did not get to, or that was left
-out for size, stays for next time. One named in `not_deleted` is still kept on
-this computer: do not say it was forgotten, and do what the `hint` says.
+notes written from it stay. It forgets only what `material` handed over, so
+running it twice takes nothing more. A conversation you did not get to, or that
+was left out for size, stays for next time. One in `kept_in_part` was handed over
+only from its end; its beginning is still kept. One in `not_handed_over` stays as
+it is: run `material` again, read it, then forget it. One named in `not_deleted`
+is still kept on this computer: do not say it was forgotten, and do what the
+`hint` says.
 
 Kept copies belong to the brain they were kept for — an account brain's by its
 id, so renaming the brain loses none, and another account's brain with the same

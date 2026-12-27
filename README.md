@@ -5,7 +5,7 @@ published on npm.
 
 | Folder                            | npm package                                                  | Version |
 | --------------------------------- | ------------------------------------------------------------ | ------- |
-| [`memgineering/`](./memgineering) | [`memgineering`](https://www.npmjs.com/package/memgineering) | 0.32.0  |
+| [`memgineering/`](./memgineering) | [`memgineering`](https://www.npmjs.com/package/memgineering) | 0.33.0  |
 
 memgineering gives the AI tools you use one shared memory: a folder of notes
 you own, read and written through one CLI. The package's own README is
@@ -34,9 +34,12 @@ review first.
 The end-of-conversation hook is on where the plugin is installed
 (on Codex, once you trust its hooks), and where `memgineering setup` has added
 it to Claude Code or Codex: at a terminal
-`setup` asks a hook question, and when an AI agent runs it or `setup --web`
-runs with nobody to ask, the hook is on unless the answer is `--hook off`, and
-`setup` says so. When a conversation ends, the hook reduces it to what you said
+`setup` shows you what the hooks do and asks first, and when an AI agent runs
+it or `setup --web` runs with nobody to ask, the hook stays off until you have
+answered `--hook on`, and `setup` says so.
+A hook that an earlier version added stays on until you run
+`memgineering setup --hook off`.
+When a conversation ends, the hook reduces it to what you said
 and the answer each turn ended with, with secrets masked. In a folder brain,
 and in an account brain whose account has not agreed to processing by an
 outside AI, that text stays on your computer for 30 days by default and is
@@ -72,16 +75,16 @@ the plugin is in this repository, and name nothing else.
 To check the folder against the registry, from the root of this repository:
 
 ```bash
-npm pack memgineering@0.32.0
-mkdir check && tar -xzf memgineering-0.32.0.tgz -C check
+npm pack memgineering@0.33.0
+mkdir check && tar -xzf memgineering-0.33.0.tgz -C check
 diff -r check/package memgineering && echo identical
 ```
 
 The registry's checksums for that tarball:
 
-- shasum `6597e6bbc35e78fe0aade6a692daaf61c8731098`
+- shasum `4912d66d8319244a4ea6494862676f1e7a7b6969`
 - integrity
-  `sha512-wIvs7TujQE3D4mafHwVUYyRh/uxptegWygLb/9zZMk2a3SoM0X7wl6WYYEDBCn5WXFJmRWsmXko9TPYp0U8VKA==`
+  `sha512-DIkNrHMNA3Wx8+qh/6v0HCcg1m5Gz5xsxK1ma8fv86Pc0B3YNMxYwkfppKg0NnEdzkUaM98TbeLrG46dif33EA==`
 
 Later releases are added as their own commits, so `git log -p memgineering/`
 shows what changed between published versions.

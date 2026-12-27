@@ -1,11 +1,13 @@
 ---
 name: memgineering-cleanup
-description: Use at the end of setup, after existing notes and memory were brought into the brain, and any time later when the user wants to deal with what their OTHER tools left on this computer — old note folders, other AIs' memory and rule files, another memory tool's hooks and connections. Triggers include "clean up the old stuff", "what do I do with my old notes now", "delete my old memory files", "get rid of the old CLAUDE.md rules", "turn off mem0", "stop the other memory tool", "remove that old MCP server", "I don't need the old vault any more", "put that hook back". Covers cleanup list, delete (with or without a backup), off and on. Not for tidying notes inside the brain (memgineering-writing) or deleting a hosted brain (memgineering-setup).
+description: Use at the end of setup, after existing notes and memory were brought into the brain, and any time later when the user wants to deal with what their OTHER tools left on this computer — old note folders, other AIs' memory and rule files, another memory tool's hooks and connections. Triggers include "clean up the old stuff", "what do I do with my old notes now", "delete my old memory files", "get rid of the old CLAUDE.md rules", "turn off mem0", "stop the other memory tool", "remove that old MCP server", "I don't need the old vault any more", "put that hook back". Covers cleanup list, delete (with or without a backup), off and on. Not for tidying notes inside the brain (memgineering-writing), deleting a hosted brain (memgineering-setup), or taking memgineering itself out of an AI tool (`memgineering setup --undo`, memgineering-setup).
 type: skill
 allowed-tools: Bash(memgineering:*)
 ---
 
 # Cleaning up what was already on this computer
+
+To take memgineering's own guide, skills and hooks out of the AI tools, run `memgineering setup --undo` instead: it lists them, for every tool at once, and changes nothing until `--confirmed`.
 
 Once the person's existing material is in the brain, the originals are still
 where they were: note folders, other AIs' memory and rule files, and other
@@ -157,6 +159,9 @@ Several ids can go in one command when they got the same answer. Add
   it is more than an hour old.
 - `delete` without `--backup` or `--no-backup` is refused: the method is the
   person's answer, not a default.
+- `not_utf8` in the answer names notes that no import could bring into a brain, because
+  they are not saved as UTF-8. `--no-backup` is refused while there are any: the person
+  saves them as UTF-8 and you import them, or the delete keeps a backup.
 - Deleting a rule file that also holds memgineering's own guidance keeps that
   guidance and removes the rest. Folders keep memgineering's own files.
 - Each item in `deleted` says what happened to it in `how`: `remove` (it is
@@ -196,7 +201,8 @@ Several ids can go in one command when they got the same answer. Add
   BEFORE anything runs — an id cleanup does not list, a project folder's file,
   a folder with a brain or a repository in it, a backup that did not match, a
   settings file that `off` or `on` cannot rewrite (it has comments, does not
-  parse, or already has a different server by that name) — means nothing in
+  parse, is not saved as UTF-8 (`not_utf8`: the person saves it as UTF-8, then run
+  it again), or already has a different server by that name) — means nothing in
   that command was done, for ANY of the ids in it; run the others again on
   their own. `off` and `on` check every id that way before changing the first.
 - `cleanup_incomplete` is different: the command stopped PARTWAY. For a delete,

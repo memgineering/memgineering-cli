@@ -1,10 +1,10 @@
 {
   "name": "memgineering",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "private": true,
   "type": "module",
   "memgineering": {
     "copy": "plugin",
-    "bundleSha256": "f432c7e829f55b67ca1f38ad7c32c1c17acacf691b598b912af5819d2e4eb9fc"
+    "bundleSha256": "5bca75ed9ab4ad2be531b9b3129e77acd0299f3ca3c41de6b2e1060b1f07ac18"
   }
 }

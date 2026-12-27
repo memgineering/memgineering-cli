@@ -1,6 +1,6 @@
 ---
 name: memgineering-setup
-description: Use when the user asks to install or set up memgineering, to carry on a setup that stopped, or installs it on another computer; when they want to change their brain's settings (what an AI may do without asking, folders not to record, the daily summary email, consent to outside AI processing); and for the account side: moving a brain between a machine and an account, saving the whole brain as one file (a backup, or to leave), renaming or deleting a hosted brain, deleting their whole account, or WHICH of their AI tools can see this memory, including a tool that is not on setup's list (a bot or always-on agent that loads an instruction file). Triggers include "install and set up memgineering", "set up my memory", "set up my brain", "carry on importing", "continue the setup", "bring in the rest", "set it up on this laptop too", "ask me before you change my notes", "don't record conversations in this folder", "stop the summary email", "withdraw my consent", "back up my brain", "download my whole brain", "export my notes", "rename my brain", "delete that brain", "delete my account", "close my account", "does my other AI see this too", "will it work in the app on my phone", "can I use this in ChatGPT", "does it work in Claude.ai", "no brain is linked", "move my old brain", "keep the old brain", "delete my old brain", "connect my bot to my memory", "my agent is not on the list", "add another tool to my memory", "I installed the memgineering plugin", "the memgineering plugin shows nothing in Codex", "plugin and setup are both installed". Not for tidying what other tools left behind afterwards (memgineering-cleanup).
+description: Use when the user asks to install or set up memgineering, to carry on a setup that stopped, or installs it on another computer; when they want memgineering taken out of their AI tools again with the memory kept (`setup --undo`, never by hand); when they want to change their brain's settings (what an AI may do without asking, folders not to record, the daily summary email, consent to outside AI processing); and for the account side: moving a brain between a machine and an account, saving the whole brain as one file (a backup, or to leave), renaming or deleting a hosted brain, deleting their whole account, or WHICH of their AI tools can see this memory, including a tool that is not on setup's list (a bot or always-on agent that loads an instruction file). Triggers include "install and set up memgineering", "set up my memory", "set up my brain", "carry on importing", "continue the setup", "bring in the rest", "set it up on this laptop too", "take memgineering out of my AI tools", "disconnect memgineering", "remove what you put in my settings but keep my memory", "ask me before you change my notes", "don't record conversations in this folder", "stop the summary email", "withdraw my consent", "back up my brain", "download my whole brain", "export my notes", "rename my brain", "delete that brain", "delete my account", "close my account", "does my other AI see this too", "will it work in the app on my phone", "can I use this in ChatGPT", "does it work in Claude.ai", "no brain is linked", "move my old brain", "keep the old brain", "delete my old brain", "connect my bot to my memory", "my agent is not on the list", "add another tool to my memory", "I installed the memgineering plugin", "the memgineering plugin shows nothing in Codex", "plugin and setup are both installed". Not for tidying what other tools left behind afterwards (memgineering-cleanup).
 type: skill
 allowed-tools: Bash(memgineering:*)
 ---
@@ -11,9 +11,14 @@ allowed-tools: Bash(memgineering:*)
 
 The person says one line — "install and set up memgineering", in any language —
 and you do the rest, in this conversation: install it, then set it up straight
-away. Ask in their language, one thing at a time, and run every command
-yourself. Never hand them a command to type: the person may never have opened a
+away. Ask in their language and run every command yourself. The first connection
+asks its questions in one message; after it, one thing at a time. Never hand them a command to type: the person may never have opened a
 terminal.
+
+Setup has two parts. **The first connection** (next section) ends with their first
+memory coming back in a new conversation: three messages from them, a few commands
+from you. **The rest** (a look at what they already keep, a short interview,
+bringing notes in) can follow at once, or on another day.
 
 If no `memgineering` command is found: the plugin for Claude Code and Codex carries its own (Claude Code: start a new
 session; Codex: run it by the full path the session's guide or the plugin's skills name). Without the plugin:
@@ -79,18 +84,101 @@ added to it. After `setup-state --done`, move the file away, keeping it, and run
 the command again. After `import --text` the text is already in the note: do not
 import it again; moving the file away is enough.
 
+## The first connection
+
+Do this when `plan.next` is `sign_in`. (Where memgineering came as a plugin, see
+"Setup on a plugin-only machine" instead.)
+
+**1. Look, then ask in one message.** Run
+`memgineering setup --agent --no-login --dry-run --hook on`: it writes nothing and lists every file a
+yes would write, by tool, the settings files with the hooks among them. Then one message, in their language and your own words:
+
+- **Which tools**, by name, and what goes into each: one marked block in its instruction file,
+  skill files beside it and, with a yes to the hooks, entries in its settings file
+  (`~/.claude/settings.json`, `~/.codex/hooks.json`). `setup --undo` takes it all back. They may
+  leave a tool out: `--tools` names the others, and it stays out of later runs until one names it.
+- **Where the memory lives.** Recommend the account in one sentence: it follows them to
+  other computers and to chat apps on their phone, and they sign in once in the browser.
+  On this computer only is a fine choice too: say which folder (`~/memory`). Offer a name for
+  the brain ("Memory", in their language) that they can change.
+- **May it update itself and add hooks?** One yes covers both, and either can be left out.
+  Say what the hooks do: a few note summaries at the start of a session, their rules before
+  an edit, and **each ended conversation is kept on this computer for 30 days** (their
+  messages and the final answers, secrets masked; or sent to their account brain, once the
+  account agreed to outside AI processing).
+- **One thing worth remembering about them**, in their own words.
+
+When the dry run is refused with "no supported agent tools", its hint names the tools that are
+installed and were never opened: ask them to open one once and close it. The brain and the first
+memory need not wait. On this computer only, the command in 2b makes them now. On an account,
+`setup --web` needs a tool, so sign in with `memgineering login --emit-only` instead (it opens the
+page or prints its link; show them the code), then run the second command of 2a with
+`--hook <on|off> --auto-update <on|off>` added. Each keeps the answers you give it,
+exits 1 and says what to run once a tool was opened.
+
+What they did not answer is not switched on. Do not fill an answer in for them; ask
+again only about what is missing.
+
+**2a. On an account.** Two commands, with the sign-in between them:
+
+```
+memgineering setup --web --hook <on|off> --auto-update <on|off>
+memgineering setup --agent --brain "<name>" --locale <ko|en> --first "<their words>"
+```
+
+The first prints a short code, opens the sign-in page in their browser and RETURNS in
+seconds — it does NOT wait for them. Tell them the page is open, show them the code (the
+page asks them to compare it) and ask them to say when they have signed in. Once they
+have, this machine installs into their tools on its own. With no browser here, add
+`--print-url` and give them the link — only them, nowhere else: whoever holds the link can
+drive that page. Add `--tools claude,codex` for only some of their
+tools; the second command keeps to them.
+
+Run the second when they say they signed in. It names the account and the brain: read
+both back to them. Where this computer was signed in before, the first command says as whom:
+tell them, because the memory goes to that account. A brain of that name is used when the account holds one in the new
+layout, and made when it does not. A brain in the OLD layout is refused: agree another
+name, and the old one is brought in at step 5 ("Brains from before"). A machine already
+signed in is never switched to another account: when the page was confirmed by another one,
+the second command refuses once (`conflict`), with nothing made, and says how to choose.
+
+**2b. On this computer only.** One command, no account:
+
+```
+memgineering setup --agent --no-login --folder <new folder> --locale <ko|en> --hook <on|off> --auto-update <on|off> --first "<their words>"
+```
+
+The folder is new or empty; `~/memory` is a good default. `--tools claude,codex` for only some
+of their tools. Notes they keep in other
+folders are brought in at step 5; those folders are never turned into the brain itself, so
+never `memgineering link` a notes folder in setup. Everything below works the same, minus
+the account consents.
+
+`--locale` is the language the area names are in: the one they read. `--first` is optional
+and is written as their own words, so do not improve them.
+
+**3. Say what is true.** The last line says "Ready to use now", or "Not ready yet" with the
+one thing to do. `memgineering setup --check` says it again at any time, tool by tool. Someone
+who would rather answer by themselves can run `memgineering setup` in their own terminal. In
+Codex the hooks start only after the person has pressed `t` to trust them, the next time it
+starts: tell them, never do it for them. Then tell them what a new conversation does: with the
+hooks on, Claude Code and Codex start it knowing what they told you; without them, and in tools
+that take none, the AI looks it up when it is asked. Offer the rest: "I can look at what you
+already keep and ask a few questions, now or another day." On another day the session start
+offers it by itself.
+
 ## The steps
 
-| #   | Step                                              | Step id       |
-| --- | ------------------------------------------------- | ------------- |
-| 0   | Sign in — or keep the brain on this computer only | `sign_in`     |
-| 1   | Look at what is already on this computer          | `survey`      |
-| 2   | Ask once, and the two account consents            | `consent`     |
-| 3   | Work out what you can from what they agreed to    | `inference`   |
-| 4   | A short interview, then "more detail?"            | `interview`   |
-| 5   | Bring their material in                           | `import`      |
-| 6   | How much the AIs may do without asking            | `permissions` |
-| 7   | Tidy up what was there                            | `cleanup`     |
+| #   | Step                                           | Step id       |
+| --- | ---------------------------------------------- | ------------- |
+| 0   | The first connection (above)                   | `sign_in`     |
+| 1   | Look at what is already on this computer       | `survey`      |
+| 2   | Ask once, and the two account consents         | `consent`     |
+| 3   | Work out what you can from what they agreed to | `inference`   |
+| 4   | A short interview, then "more detail?"         | `interview`   |
+| 5   | Bring their material in                        | `import`      |
+| 6   | How much the AIs may do without asking         | `permissions` |
+| 7   | Tidy up what was there                         | `cleanup`     |
 
 When the last one is done: `memgineering setup-state --done cleanup --finished`.
 
@@ -105,72 +193,24 @@ recorded that way. While every step is recorded and `--finished` was never passe
 (Where memgineering came as a plugin, this step differs: see "Setup on a plugin-only machine"
 below in "When memgineering came as a plugin", and do not run the `setup` commands in this step.)
 
-Recommend the account, in one sentence: the brain then follows them to every
-computer and to chat apps on their phone. A brain kept on this computer only
-stays here; that is a fine choice, and theirs.
+This is "The first connection" above: `memgineering setup --web` and then `setup --brain` for
+an account, `setup --folder` for this computer only. The last two record the step as done;
+after any other way in (`memgineering create`, `use --brain`, `init`), record it yourself:
+`memgineering setup-state --done sign_in`.
 
-**With an account** (the default):
-
-```
-memgineering setup --web
-```
-
-It prints a short code, opens the sign-in page in their browser and RETURNS in
-seconds — it does NOT wait for them. Tell them the page is open and show them
-the code (the page asks them to compare it). Once they sign in, this machine
-installs the guidance and the hooks into their AI tools on its own. With no
-browser here, add `--print-url` and give them the link — only them, nowhere
-else: whoever holds the link can drive that page. A machine already signed in
-to a different account is never switched; the terminal says so.
-
-The page asks for the sign-in and nothing else, so the same answer lists what
-signing in switches on here that nobody is asked about (`unasked` under
-`--json`): auto-update, and the hooks — note summaries at the start of a
-session, their rules before an edit, and the end-of-conversation hook, which
-keeps each ended session's conversation for the brain (their messages and the
-final answers, secrets masked: on this computer for 30 days, or sent to their
-account brain once the account agreed to outside AI processing). Tell them in a
-sentence or two — you are the only one who is told. When they want it
-otherwise, run the command it prints, before or after they sign in:
+To change the answer about updates or hooks, before the sign-in or after it:
 
 ```
 memgineering setup --agent --no-login --auto-update <on|off> --hook <on|off>
 ```
 
-`memgineering whoami` tells you when they are signed in. Then the brain to set
-up — one in the new layout, ten fixed areas:
+An AI tool they opened for the first time after setup is not written into by this or by any run
+without `--tools`: the run, and `setup --check`, name it. Ask them, then run the command it gives
+for their answer (`--tools <tool>` for a yes, `--leave-out <tool>` for a no).
 
-```
-memgineering brains                                   # what the account holds
-memgineering create <name> --areas --locale <ko|en>   # a new one, pointed at
-memgineering use --brain <name>                       # or point at one they have
-```
-
-Agree the name with them; `--locale` is the language the area names are in. A
-brain the account already holds in the OLD layout is not set up in place: make
-the new one, and the old one is brought in at step 5 ("Brains from before").
-
-**Without an account** — they said "only on this computer":
-
-```
-memgineering setup --agent --no-login
-memgineering init <empty-folder> --locale <ko|en>
-```
-
-The first installs the guidance and hooks into their tools with no account; the
-second makes the brain in an empty folder (ask where — a folder in their home is
-a good default) and links it. Notes they already keep in other folders are
-brought in at step 5; those folders are never turned into the brain itself.
-So never `memgineering link` a notes folder in setup: it makes the folder
-itself a brain in the old layout, and on a computer with no old-layout brain
-it refuses and points back here. Everything below works the same, minus the
-account consents.
-
-`setup --agent` answers the install questions with the defaults (every tool it
-finds, auto-update on, the session hook on) — see "Installing into their tools"
-for what those mean and how to change them.
-
-Then `memgineering setup-state --done sign_in`.
+`memgineering whoami` tells you whether they are signed in. For a brain the account already
+holds: `memgineering brains` lists them and `memgineering use --brain <name>` points this
+computer at one.
 
 ### 1. Look at what is already on this computer
 
@@ -376,6 +416,11 @@ notes with the same name never meet.
 | `references`       | memos they wrote themselves, kept as written                         |
 
 Leave `attachments` and `templates` alone here.
+
+- **A note that is not saved as UTF-8** (older Korean Windows editors) comes back as
+  `failed` with `code: not_utf8`: it was left out, because the copy would have had
+  characters missing. Tell the person which files; they save each as UTF-8, then you
+  import those again. Until then it is not brought in: do not call the move done.
 
 - **A rule file inside a project folder** (`scope: project` in the survey, with
   its `project`) is that project's rule only:
@@ -650,7 +695,8 @@ memgineering old-brains delete --vault <old folder> --confirmed --backup
   is theirs, and nothing deletes it unless they say so.
   A folder: ask how — with a backup (`--backup`: a checked `.tar.gz` first) or
   right away (`--no-backup`); `--dry-run` shows what would go. The folder is
-  unlinked here afterwards.
+  unlinked here afterwards. `not_utf8` in the answer names notes that were never
+  brought in because they are not UTF-8; `--no-backup` is refused while there are any.
 
 **An old brain on the account, and a new brain in a folder** (the person chose
 to keep the new brain on this computer only): the old one cannot be kept
@@ -678,7 +724,7 @@ it does not move as products come and go:
 | **Neither**                                                | **Not yet.**                                                                                                                                                                            |
 
 `memgineering setup` writes its guidance into the agent tools it finds on the
-machine, and `setup --dry-run` names the ones it actually found rather than
+machine the first time, and from then on into those the person said yes to. `setup --dry-run` names the ones it actually found rather than
 guessing from a list.
 
 So when someone names a tool and asks whether it remembers too, work it out from
@@ -857,11 +903,21 @@ does not, so there you run it by the full path that the session's guide and thes
   review"), and `/hooks` opens it at any time; a session started with `codex exec` cannot show it and
   does not say that the hooks are waiting. Until then the skills are there but no guide and no session
   page arrive. So when a Codex user says the plugin shows nothing, this is the first thing to tell them.
-- **Codex asks the person before a save.** It runs your commands without the network and without writing
-  outside the work folder, so `remember`, and with an account brain `recall` too, stops until the person
-  approves it. The command's own answer says how to ask. Tell the person, when they ask, that "don't ask
-  again" for one verb holds after updates too, and that deleting the line that names memgineering in
-  `~/.codex/rules/default.rules` takes it back.
+- **In Codex a save has to be allowed first, and it may not be the person who is asked.** Codex runs your
+  commands without the network and without writing outside the work folder, so `remember`, and with an
+  account brain `recall` too, stops until it is allowed. The command's own answer says how to ask. Then
+  Codex asks the person, or a reviewer of its own decides without asking them: that depends on Codex's
+  version and the person's settings (codex-cli 0.180.0, with an OpenAI sign-in and nothing set, did the
+  second). So do not promise that Codex will ask them, and do not say that they allowed a save. Tell a
+  person who wants to be asked this, and change that file only when they ask you to; look at it first,
+  and afterwards check that `codex features list` still runs, which reads the file:
+  "To be asked, type `/permissions` in Codex and choose 'Ask for approval'; in codex-cli 0.180.0
+  that holds for the one session. To be asked in every session, set `approvals_reviewer = "user"`
+  in `~/.codex/config.toml`, above the first line that begins with `[`: if a line there already begins
+  with `approvals_reviewer`, change that line; only if there is none, add it at the very top. With two
+  such lines Codex does not start."
+  Where they are asked, "don't ask again" for one verb holds after updates too, and deleting the line
+  that names memgineering in `~/.codex/rules/default.rules` takes it back.
 - **One of the two is enough for a tool.** With both the plugin and `setup`, one copy of the
   session-start hook prints the page per firing as a rule, and at the end of a conversation both copies
   run and it is kept once. The first session after the plugin is installed next to `setup`, and the first
@@ -900,9 +956,8 @@ second copy of all three). The steps change like this:
   code it prints (the sign-in page asks them to type it), then `memgineering brains`,
   `memgineering create <name> --areas --locale <ko|en>` or `memgineering use --brain <name>` as in
   step 0 above. On this computer only: `memgineering init <empty-folder> --areas --locale <ko|en>`.
-  Then `memgineering setup-state --done sign_in`. What step 0 says about the hooks being switched on
-  by signing in does not apply: the hooks are the plugin's, turned on and off in the tool's own
-  plugin settings.
+  Then `memgineering setup-state --done sign_in`. The questions about the hooks do not apply: they
+  are the plugin's, turned on and off in the tool's own plugin settings.
 - **"Installing into their tools"** further down is skipped as a whole, with its flags (`--tools`,
   `--hook`, `--auto-update`). Nor is there anything to turn off in "Turning things off" on this
   machine: the answer for auto-update is part of the command that installs setup's copy. The tool updates
@@ -918,20 +973,22 @@ second copy of all three). The steps change like this:
 ## Installing into their tools
 
 Step 0 installs the guidance and the hooks — `setup --web` once they sign in,
-`setup --agent` at once. Only when they ask you to decide for them, or the
-defaults need changing, answer from flags:
+`setup --agent` at once. Their answers go in as flags; one that is not given is
+not switched on, and `setup` names it until it is answered:
 
 ```
 memgineering setup --agent \
-  --tools claude,codex \        # default: everything detected
-  --auto-update on \            # default: on, and recommended
-  --hook on \                   # session-start summary, rules before an edit, end-of-conversation recording
+  --tools claude,codex \        # default: all detected the first time, then the ones they said yes to
+  --auto-update on \            # recommended; off until they answered
+  --hook on \                   # off until they answered: session-start summary, rules before an edit, end-of-conversation recording
   --error-telemetry on          # anonymized crash reports; unset = undecided (off)
 ```
 
-`--dry-run` reports what would change without changing it. `--human` draws the
-same questions as a checkbox list in a terminal, for a machine with no browser
-and a person sitting at it. `--wait` makes `setup --web` block until the page is
+`--dry-run` reports what would change without changing it. `setup` closes with
+"Ready to use now" only when a brain answers on this computer; "Not ready yet"
+says what is missing, and its `Next:` line is the one thing to do. `--human` is the screen a
+person gets when they run `memgineering setup` in their own terminal: everything it would do,
+and one answer. `--wait` makes `setup --web` block until the page is
 answered, for a script that wants that.
 
 **Ask before setting policy for them.** Auto-update means the tool updates
@@ -972,7 +1029,12 @@ does not call setup finished on this computer, and neither should you. When the
 page says only that what is out of date has not been checked yet, run
 `memgineering setup-state` to see what waits. It can be: a hook this release adds,
 a file that differs from what setup last wrote, a guide whose markers are broken,
-a file behind a link or that is not a plain file, a file with a second name or
+a file behind a link whose text is not this release's yet, a link that leads to nothing
+(the page says it once, `setup-state` and `setup --check` while it lasts; the person puts
+the file back or deletes the link, then `setup`; alone it leaves nothing else unfinished), in
+the same way a file that is not UTF-8 text (nothing writes it; the person saves it as UTF-8,
+then `setup`; do not convert it for them unasked), an entry
+that is not a plain file, a file with a second name or
 that its owner cannot write, auto-update off, a record it cannot trust, and text
 from an older release that nothing has refreshed (hooks off, a tool without a
 session-start hook, auto-update off): it is said for as long as it is true, with the
@@ -985,7 +1047,7 @@ record of which release wrote the guidance cannot be read, a session start bring
 up to date and the notice says so: run the command. Tell the
 person in a sentence or two, and say what the command does before you run it.
 
-- **Anything the command fixes** (files that differ, files it does not replace,
+- **Anything the command fixes** (files that differ, files behind a link, files it does not replace,
   auto-update off, a record it cannot trust): when the person agrees, run
   `memgineering setup --agent --no-login --tools <the tools the notice names>`. It
   starts no sign-in, keeps the recorded answers, writes only into those tools (a
@@ -1038,10 +1100,10 @@ person in a sentence or two, and say what the command does before you run it.
 **Error telemetry is theirs to decide too, and defaults to off.** With
 `--error-telemetry on`, the CLI sends an anonymous report when it ITSELF
 breaks: error kind, CLI/Node version, platform, and a sanitized message
-excerpt — never note content, commands, or anything naming them, and the
-server has no columns identity could land in. Unset leaves it `undecided`
-(behaves as off) so a person can be asked later; a terminal `setup` asks
-once; without a terminal it never prompts. Two off-switches at any time:
+excerpt — never note content, commands, tokens or sign-in codes, or anything
+naming them, and the server has no columns identity could land in. Unset leaves it `undecided`
+(behaves as off) so a person can be asked later; a person who answers `setup`
+in their own terminal is asked only under "one by one", and nobody else is. Two off-switches at any time:
 `memgineering setup --error-telemetry off`, or `MEMGINEERING_NO_TELEMETRY=1`
 in the environment. Deleted server-side after 90 days; the full contract is
 at api.memgineering.com/privacy.
@@ -1095,6 +1157,17 @@ that cannot be used ends in an error, and nothing was ended: send the person to
 the website's "disconnect everything" button, above all when they fear a stolen
 sign-in. `registry: "unconfirmed"` or `"revoke-failed-expires-on-its-own"` is
 said to them too.
+
+**When this computer's sign-in has ended** (a command says the server refused it, or
+"sign in again"), run `memgineering login --emit-only` and show them the code and the
+link. It says that the earlier sign-in had ended (`earlier_sign_in_ended: true`), and no
+`logout` is needed first. Until they approve, every command that needs the account answers
+`login_pending` with the same code and link and saves nothing; the first one after that
+collects the sign-in. The brain this computer reads and its linked folders stay. "Already
+signed in" with `checked: false` means that the server could not be asked: try again later.
+Only a missing or ended registry sign-in (`not_linked`) beside a working brain sign-in needs
+`memgineering logout`, then `memgineering login`, with their yes; tell them that this
+ends the computer's sign-in to the brain too.
 
 **`signins` shows where the account is signed in, and ends one.**
 `memgineering signins` lists every sign-in on the account — this terminal,
@@ -1522,6 +1595,7 @@ be laid down again.
 ## Checking it worked
 
 ```
+memgineering setup --check         # each tool, the brain, and the one thing to do if not; changes nothing
 memgineering recall "anything"     # should answer, even if with "nothing matched"
 memgineering log                   # what this brain has recorded
 ```
@@ -1588,7 +1662,21 @@ memgineering setup --agent --auto-update off   # the hook stays as this machine 
 memgineering unlink            # stop reading a brain; notes untouched
 memgineering unlink --purge    # also delete the local index and undo snapshots
 memgineering setup --agent --no-login --forget-other-tool <name>   # stop managing a tool added with --other-tool (above)
+memgineering setup --undo                 # show what setup put into their tools; changes nothing
+memgineering setup --undo --confirmed     # take it back, once they saw the list and said yes
 ```
+
+`setup --undo` removes the guide, the skills and the hooks from Claude Code, Codex,
+Antigravity CLI and Grok; the rest of each file stays as it is. What it cannot prove is
+setup's own (an edited guide or skill, a hook command they changed) is left and named
+with the reason: show it to them. It does not touch the brain, the sign-in, the
+conversations kept on this computer, tools added with `--other-tool` or the plugin, so
+say that too: "undo" here is not "delete my memory". Never take these out by hand: part
+of them stays behind. "Disconnect memgineering" means this too. `memgineering unlink` is
+another thing: this computer stops reading a brain, and every guide and hook stays in the
+tools. When you cannot tell which one they mean, ask. On a computer where you are not allowed to run `memgineering
+setup`, ask the person to run `memgineering setup --undo` in their own terminal; it
+shows the list and asks them there.
 
 `MEMGINEERING_NO_UPDATE=1` skips the update check for a single run without
 changing the setting.
